@@ -176,7 +176,7 @@ affects the version bump — see "Skipping or Rewording Commits" in the
 reads:
 
 ```markdown
-- add retry handling [_(a1b2c3d)_](…/commit/a1b2c3d) ([PR 42](…/pull/42))
+- add retry handling [_(a1b2c3d)_](…/commit/a1b2c3d) [_(PR 42)_](…/pull/42)
 ```
 
 Only merged pull requests targeting the release branch are linked; commits
@@ -236,7 +236,7 @@ body = '''# [{{ version  }}]{% if tag_compare_link %}({{ tag_compare_link }}){% 
 ### {{ group | striptags | trim }}
 {% for commit in commits %}
 {% if commit.breaking -%}
-{% if commit.scope %}_({{ commit.scope }})_ {% endif -%}[**breaking**]: {{ commit.title }} [_({{ commit.short_id }})_]({{ commit.link }}){% if include_author %} ({{ commit.author_name }}){% endif %}{% if include_pr_link and commit.pr %} ([PR {{ commit.pr.id }}]({{ commit.pr.link }})){% endif %}
+{% if commit.scope %}_({{ commit.scope }})_ {% endif -%}[**breaking**]: {{ commit.title }} [_({{ commit.short_id }})_]({{ commit.link }}){% if include_author %} _({{ commit.author_name }})_{% endif %}{% if include_pr_link and commit.pr %} [_(PR {{ commit.pr.id }})_]({{ commit.pr.link }}){% endif %}
 {% if commit.body -%}
 {%- set body_lines = commit.body | split(pat="\n") -%}
 {%- for body_line in body_lines %}
@@ -250,7 +250,7 @@ body = '''# [{{ version  }}]{% if tag_compare_link %}({{ tag_compare_link }}){% 
 {%- endfor %}
 {% endif -%}
 {% else -%}
-- {% if commit.scope %}_({{ commit.scope }})_ {% endif %}{{ commit.title }} [_({{ commit.short_id }})_]({{ commit.link }}){% if include_author %} ({{ commit.author_name }}){% endif %}{% if include_pr_link and commit.pr %} ([PR {{ commit.pr.id }}]({{ commit.pr.link }})){% endif %}
+- {% if commit.scope %}_({{ commit.scope }})_ {% endif %}{{ commit.title }} [_({{ commit.short_id }})_]({{ commit.link }}){% if include_author %} _({{ commit.author_name }})_{% endif %}{% if include_pr_link and commit.pr %} [_(PR {{ commit.pr.id }})_]({{ commit.pr.link }}){% endif %}
 {% endif -%}
 {% endfor %}
 {% endfor %}'''
@@ -276,7 +276,7 @@ renders no links (while still paying for the lookups). Copy the guard above
 into your own template:
 
 ```tera
-{% if include_pr_link and commit.pr %} ([PR {{ commit.pr.id }}]({{ commit.pr.link }})){% endif %}
+{% if include_pr_link and commit.pr %} [_(PR {{ commit.pr.id }})_]({{ commit.pr.link }}){% endif %}
 ```
 
 Guard on `commit.pr` as well as the flag: commits pushed straight to the
