@@ -13,7 +13,7 @@ pub const DEFAULT_BODY: &str = r#"# [{{ version  }}]{% if tag_compare_link %}({{
 ### {{ group | striptags | trim }}
 {% for commit in commits %}
 {% if commit.breaking -%}
-{% if commit.scope %}_({{ commit.scope }})_ {% endif -%}[**breaking**]: {{ commit.title }} [_({{ commit.short_id }})_]({{ commit.link }}){% if include_author %} ({{ commit.author_name }}){% endif %}{% if include_pr_link and commit.pr %} ([PR {{ commit.pr.id }}]({{ commit.pr.link }})){% endif %}
+{% if commit.scope %}_({{ commit.scope }})_ {% endif -%}[**breaking**]: {{ commit.title }} [_({{ commit.short_id }})_]({{ commit.link }}){% if include_author %} _({{ commit.author_name }})_{% endif %}{% if include_pr_link and commit.pr %} [_(PR {{ commit.pr.id }})_]({{ commit.pr.link }}){% endif %}
 {% if commit.body -%}
 {%- set body_lines = commit.body | split(pat="\n") -%}
 {%- for body_line in body_lines %}
@@ -27,7 +27,7 @@ pub const DEFAULT_BODY: &str = r#"# [{{ version  }}]{% if tag_compare_link %}({{
 {%- endfor %}
 {% endif -%}
 {% else -%}
-- {% if commit.scope %}_({{ commit.scope }})_ {% endif %}{{ commit.title }} [_({{ commit.short_id }})_]({{ commit.link }}){% if include_author %} ({{ commit.author_name }}){% endif %}{% if include_pr_link and commit.pr %} ([PR {{ commit.pr.id }}]({{ commit.pr.link }})){% endif %}
+- {% if commit.scope %}_({{ commit.scope }})_ {% endif %}{{ commit.title }} [_({{ commit.short_id }})_]({{ commit.link }}){% if include_author %} _({{ commit.author_name }})_{% endif %}{% if include_pr_link and commit.pr %} [_(PR {{ commit.pr.id }})_]({{ commit.pr.link }}){% endif %}
 {% endif -%}
 {% endfor %}
 {% endfor %}

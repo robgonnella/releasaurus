@@ -428,7 +428,7 @@ fn default_body_renders_pr_link_when_enabled() {
         vec![
             "- a bug fix \
              [_(aaa1111)_](https://example.com/org/repo/commit/aaa1111) \
-             ([PR 42](https://example.com/org/repo/pulls/42))"
+             [_(PR 42)_](https://example.com/org/repo/pulls/42)"
                 .to_string()
         ],
         "unexpected entry:\n{notes}"
@@ -454,7 +454,7 @@ fn default_body_renders_pr_link_for_breaking_commits() {
         "missing breaking marker:\n{notes}"
     );
     assert!(
-        notes.contains("([PR 99](https://example.com/org/repo/pulls/99))"),
+        notes.contains("[_(PR 99)_](https://example.com/org/repo/pulls/99)"),
         "PR link missing from breaking entry:\n{notes}"
     );
 }
@@ -478,7 +478,7 @@ fn default_body_omits_pr_link_when_disabled() {
 #[test]
 fn default_body_omits_pr_link_when_commit_has_no_pr() {
     // Enabled globally, but this commit was pushed directly. Asserting the
-    // exact line catches a stray ` ()` or ` ([PR ]())` artifact, which a
+    // exact line catches a stray ` ()` or ` [_(PR )_]()` artifact, which a
     // `contains` check on the title would sail past.
     let notes = render_with_pr_link(
         true,
@@ -489,5 +489,52 @@ fn default_body_omits_pr_link_when_commit_has_no_pr() {
         entries(&notes),
         vec![BARE_ENTRY.to_string()],
         "unexpected entry for a commit with no PR:\n{notes}"
+    );
+}
+
+fn render_with_author(commits: Vec<ForgeCommit>) -> String {
+    let config = AnalyzerConfig {
+        body: DEFAULT_BODY.into(),
+        include_author: true,
+        ..AnalyzerConfig::default()
+    };
+    let analyzer = Analyzer::new(&config).unwrap();
+
+    analyzer
+        .analyze(commits, Some(current_tag()))
+        .unwrap()
+        .unwrap()
+        .notes
+}
+
+#[test]
+fn default_body_renders_author_when_enabled() {
+    let notes = render_with_author(vec![ForgeCommit {
+        author_name: "Jane Doe".to_string(),
+        ..make_linked_commit("aaa1111", "fix: a bug fix", 1000)
+    }]);
+
+    assert_eq!(
+        entries(&notes),
+        vec![format!("{BARE_ENTRY} _(Jane Doe)_")],
+        "unexpected entry:\n{notes}"
+    );
+}
+
+#[test]
+fn default_body_renders_author_for_breaking_commits() {
+    // The breaking branch of the template has its own copy of the guard.
+    let notes = render_with_author(vec![ForgeCommit {
+        author_name: "Jane Doe".to_string(),
+        ..make_linked_commit("aaa1111", "feat!: drop legacy api", 1000)
+    }]);
+
+    assert!(
+        notes.contains(
+            "[**breaking**]: drop legacy api \
+             [_(aaa1111)_](https://example.com/org/repo/commit/aaa1111) \
+             _(Jane Doe)_"
+        ),
+        "author missing from breaking entry:\n{notes}"
     );
 }
