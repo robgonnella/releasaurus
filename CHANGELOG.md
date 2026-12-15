@@ -1,3 +1,9 @@
+# [1.4.2](https://github.com/robgonnella/releasaurus/compare/v1.4.1...v1.4.2) - 2026-12-15
+
+### 🐛 Bug Fixes
+
+- fixes minor issue in changelog formatting [_(8d2c7ffc)_](https://github.com/robgonnella/releasaurus/commit/8d2c7ffcbf53782cc93b3d73f7ccfb8cf9821f87) _(Rob Gonnella)_ [_(PR 424)_](https://github.com/robgonnella/releasaurus/pull/424)
+
 # [1.4.1](https://github.com/robgonnella/releasaurus/compare/v1.4.0...v1.4.1) - 2026-11-19
 
 ### 🐛 Bug Fixes
