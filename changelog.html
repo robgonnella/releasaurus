@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-caa785db.js";
+            window.path_to_searchindex_js = "searchindex-eb9ce446.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-56585206.js"></script>
@@ -337,7 +337,7 @@ affects the version bump — see “Skipping or Rewording Commits” in the
 <h3 id="pull-request-links"><a class="header" href="#pull-request-links">Pull request links</a></h3>
 <p><code>include_pr_link</code> appends the PR that introduced each commit, so an entry
 reads:</p>
-<pre><code class="language-markdown">- add retry handling [_(a1b2c3d)_](…/commit/a1b2c3d) ([PR 42](…/pull/42))
+<pre><code class="language-markdown">- add retry handling [_(a1b2c3d)_](…/commit/a1b2c3d) [_(PR 42)_](…/pull/42)
 </code></pre>
 <p>Only merged pull requests targeting the release branch are linked; commits
 pushed directly render without the segment.</p>
@@ -387,7 +387,7 @@ body = '''# [{{ version  }}]{% if tag_compare_link %}({{ tag_compare_link }}){% 
 ### {{ group | striptags | trim }}
 {% for commit in commits %}
 {% if commit.breaking -%}
-{% if commit.scope %}_({{ commit.scope }})_ {% endif -%}[**breaking**]: {{ commit.title }} [_({{ commit.short_id }})_]({{ commit.link }}){% if include_author %} ({{ commit.author_name }}){% endif %}{% if include_pr_link and commit.pr %} ([PR {{ commit.pr.id }}]({{ commit.pr.link }})){% endif %}
+{% if commit.scope %}_({{ commit.scope }})_ {% endif -%}[**breaking**]: {{ commit.title }} [_({{ commit.short_id }})_]({{ commit.link }}){% if include_author %} _({{ commit.author_name }})_{% endif %}{% if include_pr_link and commit.pr %} [_(PR {{ commit.pr.id }})_]({{ commit.pr.link }}){% endif %}
 {% if commit.body -%}
 {%- set body_lines = commit.body | split(pat="\n") -%}
 {%- for body_line in body_lines %}
@@ -401,7 +401,7 @@ body = '''# [{{ version  }}]{% if tag_compare_link %}({{ tag_compare_link }}){% 
 {%- endfor %}
 {% endif -%}
 {% else -%}
-- {% if commit.scope %}_({{ commit.scope }})_ {% endif %}{{ commit.title }} [_({{ commit.short_id }})_]({{ commit.link }}){% if include_author %} ({{ commit.author_name }}){% endif %}{% if include_pr_link and commit.pr %} ([PR {{ commit.pr.id }}]({{ commit.pr.link }})){% endif %}
+- {% if commit.scope %}_({{ commit.scope }})_ {% endif %}{{ commit.title }} [_({{ commit.short_id }})_]({{ commit.link }}){% if include_author %} _({{ commit.author_name }})_{% endif %}{% if include_pr_link and commit.pr %} [_(PR {{ commit.pr.id }})_]({{ commit.pr.link }}){% endif %}
 {% endif -%}
 {% endfor %}
 {% endfor %}'''
@@ -422,7 +422,7 @@ template checks them. A <strong>custom <code>body</code> gets nothing for free</
 <code>include_pr_link = true</code> against a template with no <code>commit.pr</code> clause
 renders no links (while still paying for the lookups). Copy the guard above
 into your own template:</p>
-<pre><code class="language-tera">{% if include_pr_link and commit.pr %} ([PR {{ commit.pr.id }}]({{ commit.pr.link }})){% endif %}
+<pre><code class="language-tera">{% if include_pr_link and commit.pr %} [_(PR {{ commit.pr.id }})_]({{ commit.pr.link }}){% endif %}
 </code></pre>
 <p>Guard on <code>commit.pr</code> as well as the flag: commits pushed straight to the
 branch have no PR, and dereferencing <code>commit.pr.id</code> unguarded renders an
