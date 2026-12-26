@@ -47,7 +47,7 @@ your dependency tree stays stable. Build it from your parsed URL's
 components:
 
 ```rust,no_run
-use releasaurus_core::forge::{RepoUrl, config::Scheme};
+use releasaurus_core::forge::config::{RepoUrl, Scheme};
 
 let url = RepoUrl {
     scheme: Scheme::Https,
@@ -68,15 +68,17 @@ as `Option<secrecy::SecretString>` to the forge constructor (add
 
 ## The Forge Trait
 
-`Forge` is the extension point for platform support. The crate ships four
-implementations:
+`Forge` is the extension point for platform support. The crate ships the
+following implementations:
 
-| Type                      | When to use                     |
-| ------------------------- | ------------------------------- |
-| `forge::github::Github`   | GitHub (cloud or Enterprise)    |
-| `forge::gitlab::Gitlab`   | GitLab (cloud or self-hosted)   |
-| `forge::gitea::Gitea`     | Gitea self-hosted               |
-| `forge::local::LocalRepo` | Local git2 operations (testing) |
+| Type                               | When to use                     |
+| ---------------------------------- | ------------------------------- |
+| `forge::github::Github`            | GitHub (cloud or Enterprise)    |
+| `forge::gitlab::Gitlab`            | GitLab (cloud or self-hosted)   |
+| `forge::gitea::Gitea`              | Gitea (cloud or self-hosted)    |
+| `forge::forgejo::Forgejo`          | Forgejo, including Codeberg     |
+| `forge::azure_devops::AzureDevops` | Azure DevOps (experimental)     |
+| `forge::local::LocalRepo`          | Local git2 operations (testing) |
 
 To target a custom platform, implement `Forge` from
 `releasaurus_core::forge::traits` and pass it to
@@ -85,21 +87,20 @@ To target a custom platform, implement `Forge` from
 ```rust,no_run
 use async_trait::async_trait;
 use releasaurus_core::{
-    config::Config,
-    forge::{
-        request::Tag,
-        request::{
-            Commit, CreateCommitRequest, CreatePrRequest,
-            CreateReleaseBranchRequest, CreateReleaseRequest, ForgeCommit,
-            GetFileContentRequest, GetPrRequest, PrLabelsRequest,
-            PullRequest, ReleaseByTagResponse, UpdatePrRequest,
-        },
-        traits::Forge,
-    },
+    forge::{request::GetFileContentRequest, traits::Forge},
     result::Result,
 };
-use std::any::Any;
 use url::Url;
+# use releasaurus_core::{
+#     config::{repository::GitUserConfig, versioning::VersionType},
+#     forge::request::{
+#         Commit, CreatePrRequest, CreateReleaseRequest, ForgeCommit,
+#         ForgeCommitPR, GetPrRequest, PrLabelsRequest, PullRequest,
+#         ReleaseByTagResponse, ResolvedCreateCommitRequest,
+#         ResolvedCreateReleaseBranchRequest, Tag, TagResponse,
+#         UpdatePrRequest,
+#     },
+# };
 
 pub struct MyForge { /* ... */ }
 
@@ -110,10 +111,8 @@ impl Forge for MyForge {
     fn compare_link_base_url(&self) -> Url { todo!() }
     fn default_branch(&self) -> String { todo!() }
 
-    async fn load_config(
-        &self,
-        branch: Option<String>,
-    ) -> Result<Config> { todo!() }
+    // Optional: extra directories that may hold releasaurus.toml
+    fn config_dirs(&self) -> &'static [&'static str] { &[".my-forge"] }
 
     async fn get_file_content(
         &self,
@@ -121,18 +120,35 @@ impl Forge for MyForge {
     ) -> Result<Option<String>> { todo!() }
 
     // ... remaining trait methods (see docs.rs for the full list)
+    # fn set_commit_search_depth(&mut self, _: usize) { todo!() }
+    # fn set_tag_search_depth(&mut self, _: usize) { todo!() }
+    # fn set_git_user(&mut self, _: Option<GitUserConfig>) { todo!() }
     # async fn get_release_by_tag(&self, _: &str)
     #     -> Result<ReleaseByTagResponse> { todo!() }
-    # async fn create_release_branch(&self, _: CreateReleaseBranchRequest)
-    #     -> Result<Commit> { todo!() }
-    # async fn create_commit(&self, _: CreateCommitRequest)
+    # async fn create_release_branch(
+    #     &self,
+    #     _: ResolvedCreateReleaseBranchRequest,
+    # ) -> Result<Commit> { todo!() }
+    # async fn create_commit(&self, _: ResolvedCreateCommitRequest)
     #     -> Result<Commit> { todo!() }
     # async fn tag_commit(&self, _: &str, _: &str)
     #     -> Result<()> { todo!() }
-    # async fn get_latest_tags_for_prefix(&self, _: &str, _: &str)
-    #     -> Result<Vec<Tag>> { todo!() }
+    # async fn get_tag(&self, _: &str)
+    #     -> Result<Option<TagResponse>> { todo!() }
+    # async fn get_latest_tags_for_prefix(
+    #     &self,
+    #     _: &str,
+    #     _: &str,
+    #     _: &VersionType,
+    #     _: Option<String>,
+    # ) -> Result<Vec<Tag>> { todo!() }
     # async fn get_commits(&self, _: Option<String>, _: Option<String>)
     #     -> Result<Vec<ForgeCommit>> { todo!() }
+    # async fn get_merged_pull_request_for_commit(
+    #     &self,
+    #     _: &str,
+    #     _: Option<String>,
+    # ) -> Result<Option<ForgeCommitPR>> { todo!() }
     # async fn get_open_release_pr(&self, _: GetPrRequest)
     #     -> Result<Option<PullRequest>> { todo!() }
     # async fn get_merged_release_pr(&self, _: GetPrRequest)
@@ -147,6 +163,9 @@ impl Forge for MyForge {
     #     -> Result<()> { todo!() }
 }
 ```
+
+`config_dirs` is optional. It names the directories searched for
+`releasaurus.toml` after the repository root and `.config/`.
 
 ## Dry-Run & Testing
 

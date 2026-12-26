@@ -126,3 +126,8 @@ mod packages;
 pub mod resolver;
 pub mod result;
 mod updater;
+
+/// Compiles the Rust examples in the book's library API page.
+#[cfg(doctest)]
+#[doc = include_str!("../../../book/src/library-api.md")]
+struct LibraryApiExamples;
