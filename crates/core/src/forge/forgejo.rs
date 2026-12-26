@@ -10,7 +10,9 @@ use url::Url;
 use crate::{
     config::{repository::GitUserConfig, versioning::VersionType},
     forge::{
-        config::{RepoUrl, TokenVar, USER_AGENT, resolve_token},
+        config::{
+            FORGEJO_CONFIG_DIR, RepoUrl, TokenVar, USER_AGENT, resolve_token,
+        },
         forgejo::types::{
             ForgejoCommitter, ForgejoCreatedCommit, ForgejoFileChange,
             ForgejoFileChangeOperation, ForgejoModifyFiles,
@@ -107,6 +109,10 @@ impl Forge for Forgejo {
 
     fn compare_link_base_url(&self) -> Url {
         self.gitea.compare_link_base_url()
+    }
+
+    fn config_dirs(&self) -> &'static [&'static str] {
+        &[FORGEJO_CONFIG_DIR]
     }
 
     fn default_branch(&self) -> String {

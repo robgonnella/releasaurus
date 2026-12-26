@@ -39,6 +39,11 @@ pub trait Forge: Any + Send + Sync {
     fn link_style(&self) -> LinkStyle {
         LinkStyle::Path
     }
+    /// Repository directories specific to this forge that may hold
+    /// `releasaurus.toml`, in search order.
+    fn config_dirs(&self) -> &'static [&'static str] {
+        &[]
+    }
     /// Fetch the default branch name (e.g., "main" or "master").
     fn default_branch(&self) -> String;
     /// Sets the commit search depth when fetching commit for the first release.

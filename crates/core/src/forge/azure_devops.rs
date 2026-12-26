@@ -38,8 +38,8 @@ use crate::{
             PushResponse, RefUpdate, UpdatePullRequest,
         },
         config::{
-            DEFAULT_PAGE_SIZE, PENDING_LABEL, RepoUrl, TokenVar, USER_AGENT,
-            resolve_token,
+            AZURE_DEVOPS_CONFIG_DIR, DEFAULT_PAGE_SIZE, PENDING_LABEL, RepoUrl,
+            TokenVar, USER_AGENT, resolve_token,
         },
         link::LinkStyle,
         request::{
@@ -560,6 +560,10 @@ impl Forge for AzureDevops {
 
     fn link_style(&self) -> LinkStyle {
         LinkStyle::AzureDevops
+    }
+
+    fn config_dirs(&self) -> &'static [&'static str] {
+        &[AZURE_DEVOPS_CONFIG_DIR]
     }
 
     fn default_branch(&self) -> String {

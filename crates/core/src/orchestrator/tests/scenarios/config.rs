@@ -1,4 +1,5 @@
-//! Config shapes that must be rejected before the pipeline runs.
+//! Config shapes that must be rejected before the pipeline runs, and config
+//! files kept outside the repository root.
 //!
 //! Ownership is derived from a package's directory, so two packages on one
 //! path make it ambiguous — and they would both write the same
@@ -100,4 +101,35 @@ sub_packages = [
 
     assert_eq!(count(&changes, "crates/a/Cargo.toml"), 1);
     assert_eq!(count(&changes, "crates/b/Cargo.toml"), 1);
+}
+
+/// Package paths are relative to the repository root wherever the config
+/// file itself lives.
+#[tokio::test]
+async fn a_config_in_a_subdirectory_still_releases_the_root_package() {
+    for config_file in [".config/releasaurus.toml", ".github/releasaurus.toml"]
+    {
+        let scenario = Scenario::new(&[
+            (
+                config_file,
+                r#"
+[[package]]
+name = "root"
+path = "."
+release_type = "rust"
+"#,
+            ),
+            (
+                "Cargo.toml",
+                "[package]\nname = \"root\"\nversion = \"0.0.1\"\n",
+            ),
+        ])
+        .await
+        .unwrap();
+
+        let changes = scenario.file_changes().await.unwrap();
+
+        assert_eq!(count(&changes, "Cargo.toml"), 1, "config: {config_file}");
+        assert_eq!(count(&changes, "CHANGELOG.md"), 1, "config: {config_file}");
+    }
 }

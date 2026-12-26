@@ -1,9 +1,9 @@
 # Configuration
 
 Releasaurus works with zero configuration for changelog generation and
-tagging. Add an optional `releasaurus.toml` at your repository root when
-you need more. This page covers the common cases; for the exhaustive
-option list see the [Configuration Reference](./configuration-reference.md).
+tagging. Add an optional `releasaurus.toml` to your repository when you
+need more. This page covers the common cases; for the exhaustive option
+list see the [Configuration Reference](./configuration-reference.md).
 
 ## Do You Need a Config File?
 
@@ -17,14 +17,34 @@ You **do** need one to:
 - create prereleases (alpha/beta/rc/snapshot)
 - customize the changelog or use custom tag prefixes
 
-Place the file at the repository root:
+## Where to Put It
 
-```
-my-project/
-├── releasaurus.toml
-├── src/
-└── README.md
-```
+The repository root is the usual place. If you'd rather keep the root
+tidy, use one of the other locations. Releasaurus uses the first file it
+finds, in this order:
+
+1. `releasaurus.toml`
+2. `.config/releasaurus.toml`
+3. your forge's own directory:
+
+| Forge        | Location                        |
+| ------------ | ------------------------------- |
+| GitHub       | `.github/releasaurus.toml`      |
+| GitLab       | `.gitlab/releasaurus.toml`      |
+| Gitea        | `.gitea/releasaurus.toml`       |
+| Forgejo      | `.forgejo/releasaurus.toml`     |
+| Azure DevOps | `.azuredevops/releasaurus.toml` |
+
+Only one file is used. If you have several, they are not merged.
+
+Paths inside the file are always relative to the repository root, so
+`path = "."` means the root even in `.config/releasaurus.toml`.
+
+To use any other location or file name, pass `--config` or set
+`RELEASAURUS_CONFIG`; the flag wins if both are set. Only that file is
+read, and the command fails if it doesn't exist.
+
+## File Layout
 
 Config is organized under three top-level tables:
 

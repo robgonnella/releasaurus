@@ -39,7 +39,8 @@ impl Scenario {
     /// `feat:` so every configured package has something to release, and
     /// wires up the pipeline against it.
     ///
-    /// `files` must include `releasaurus.toml`.
+    /// `files` must include a `releasaurus.toml` in one of the default
+    /// locations.
     pub async fn new(files: &[(&str, &str)]) -> Result<Self> {
         let dir = TempDir::new().unwrap();
         let repo = git2::Repository::init(dir.path()).unwrap();

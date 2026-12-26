@@ -205,15 +205,15 @@ Output is a JSON array of `{ name, notes }` objects.
 
 These apply to every command:
 
-| Flag                     | Env fallback                                 | Description                 |
-| ------------------------ | -------------------------------------------- | --------------------------- |
-| `--repo <url>`           | `RELEASAURUS_REPO`                           | Repository URL              |
-| `--forge <forge>`        | `RELEASAURUS_FORGE`                          | Forge type (see below)      |
-| `--token <token>`        | `RELEASAURUS_<FORGE>_TOKEN`, `<FORGE>_TOKEN` | Auth token                  |
-| `--local-path <path>`    | `RELEASAURUS_LOCAL_PATH`                     | Local clone for hybrid mode |
-| `--base-branch <branch>` | —                                            | Override the base branch    |
-| `--debug`                | `RELEASAURUS_DEBUG`                          | Verbose logging             |
-| `--config`               | `RELEASAURUS_CONFIG`                         | Custom file path location   |
+| Flag                     | Env fallback                                 | Description                                       |
+| ------------------------ | -------------------------------------------- | ------------------------------------------------- |
+| `--repo <url>`           | `RELEASAURUS_REPO`                           | Repository URL                                    |
+| `--forge <forge>`        | `RELEASAURUS_FORGE`                          | Forge type (see below)                            |
+| `--token <token>`        | `RELEASAURUS_<FORGE>_TOKEN`, `<FORGE>_TOKEN` | Auth token                                        |
+| `--local-path <path>`    | `RELEASAURUS_LOCAL_PATH`                     | Local clone for hybrid mode                       |
+| `--base-branch <branch>` | —                                            | Override the base branch                          |
+| `--debug`                | `RELEASAURUS_DEBUG`                          | Verbose logging                                   |
+| `--config <path>`        | `RELEASAURUS_CONFIG`                         | Config file path, relative to the repository root |
 
 Available forge types: `github`, `gitlab`, `gitea`, `forgejo`,
 `azure-devops` (experimental), and `local` (testing). For the full list
@@ -267,6 +267,11 @@ releasaurus release-pr --forge local --repo "."
 # Or from a specific path
 releasaurus release-pr --forge local --repo "/path/to/repo"
 ```
+
+Local mode doesn't know which forge you use, so it checks every
+[forge directory](./configuration.md#where-to-put-it) for a config file, in
+the order listed there. If more than one holds a config, pass `--config`
+to pick the right one.
 
 ### Hybrid Mode (Local Git + Remote Forge)
 
