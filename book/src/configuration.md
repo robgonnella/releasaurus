@@ -368,11 +368,11 @@ To release more than once per period without a timestamp, end the format
 with `.%i` — the CalVer `MICRO` segment. It numbers the releases that share
 a rendered date, starting at 1:
 
-| Release              | `%Y.%m.%d.%i`  |
-| -------------------- | -------------- |
-| First on 14 June     | `2026.06.14.1` |
-| Second on 14 June    | `2026.06.14.2` |
-| First on 15 June     | `2026.06.15.1` |
+| Release           | `%Y.%m.%d.%i`  |
+| ----------------- | -------------- |
+| First on 14 June  | `2026.06.14.1` |
+| Second on 14 June | `2026.06.14.2` |
+| First on 15 June  | `2026.06.15.1` |
 
 The counter continues from the current tag when that tag has the same
 rendered date and restarts at 1 when the date changes. A tag without a
