@@ -26,8 +26,8 @@ use crate::{
     },
     forge::{
         config::{
-            DEFAULT_LABEL_COLOR, DEFAULT_PAGE_SIZE, PENDING_LABEL, RepoUrl,
-            TokenVar, resolve_token,
+            DEFAULT_LABEL_COLOR, DEFAULT_PAGE_SIZE, GITHUB_CONFIG_DIR,
+            PENDING_LABEL, RepoUrl, TokenVar, resolve_token,
         },
         github::{
             graphql::{
@@ -225,6 +225,10 @@ impl Forge for Github {
 
     fn compare_link_base_url(&self) -> Url {
         self.compare_link_base_url.clone()
+    }
+
+    fn config_dirs(&self) -> &'static [&'static str] {
+        &[GITHUB_CONFIG_DIR]
     }
 
     fn default_branch(&self) -> String {

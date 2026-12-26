@@ -2,7 +2,8 @@
 
 Complete reference for `releasaurus.toml`, environment variables, and
 supported languages. For guidance and examples, see
-[Configuration](./configuration.md).
+[Configuration](./configuration.md); for the locations the file is loaded
+from, see [Where to Put It](./configuration.md#where-to-put-it).
 
 Configuration is grouped under three top-level tables: `[repository]`
 (repo-wide settings), `[defaults]` (release defaults for every package,

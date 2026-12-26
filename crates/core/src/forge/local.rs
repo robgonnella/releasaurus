@@ -22,7 +22,10 @@ use crate::{
         versioning::VersionType,
     },
     forge::{
-        config::RepoUrl,
+        config::{
+            AZURE_DEVOPS_CONFIG_DIR, FORGEJO_CONFIG_DIR, GITEA_CONFIG_DIR,
+            GITHUB_CONFIG_DIR, GITLAB_CONFIG_DIR, RepoUrl,
+        },
         link::LinkStyle,
         request::{
             Commit, CreatePrRequest, CreateReleaseRequest, ForgeCommit,
@@ -375,6 +378,21 @@ impl Forge for LocalRepo {
             remote.forge.link_style()
         } else {
             LinkStyle::Path
+        }
+    }
+
+    fn config_dirs(&self) -> &'static [&'static str] {
+        if let Some(remote) = self.remote.as_ref() {
+            remote.forge.config_dirs()
+        } else {
+            // No forge to pick a directory for, so any of them may hold it.
+            &[
+                GITHUB_CONFIG_DIR,
+                GITLAB_CONFIG_DIR,
+                GITEA_CONFIG_DIR,
+                FORGEJO_CONFIG_DIR,
+                AZURE_DEVOPS_CONFIG_DIR,
+            ]
         }
     }
 
@@ -1387,6 +1405,50 @@ mod tests {
         let repo = git2::Repository::open(dir.path()).unwrap();
         let current_branch = current_branch_name(&repo);
         assert_eq!(current_branch, test_branch);
+    }
+
+    #[tokio::test]
+    async fn config_dirs_without_remote_lists_every_forge_directory() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        add_commit(&repo, "initial commit");
+
+        let forge = LocalRepo::new(dir.path(), None).await.unwrap();
+
+        assert_eq!(
+            forge.config_dirs(),
+            [".github", ".gitlab", ".gitea", ".forgejo", ".azuredevops"]
+        );
+    }
+
+    #[tokio::test]
+    async fn config_dirs_with_remote_uses_the_remote_forge_directories() {
+        const REMOTE_DIRS: &[&str] = &[".remote"];
+
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        add_commit(&repo, "initial commit");
+
+        let mut remote_forge = MockForge::new();
+        remote_forge.expect_config_dirs().return_const(REMOTE_DIRS);
+
+        let remote = Remote {
+            forge: Arc::new(remote_forge),
+            token: SecretString::from("token"),
+            url: RepoUrl {
+                host: "host".into(),
+                name: "test-repo".into(),
+                owner: "test".into(),
+                path: "test/test-repo".into(),
+                port: None,
+                scheme: Scheme::Http,
+                token: None,
+            },
+        };
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+
+        assert_eq!(forge.config_dirs(), REMOTE_DIRS);
     }
 
     #[tokio::test]

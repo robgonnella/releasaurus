@@ -49,8 +49,9 @@ pub struct Cli {
     #[arg(long, global = true)]
     pub base_branch: Option<String>,
 
-    /// Path to the configuration file. Defaults to "releasaurus.toml" in the
-    /// repository root
+    /// Path to the configuration file, relative to the repository root.
+    /// Defaults to the first "releasaurus.toml" found in the repository root,
+    /// ".config/", or the forge's own directory (e.g. ".github/")
     #[arg(long, global = true, env = "RELEASAURUS_CONFIG")]
     pub config: Option<PathBuf>,
 

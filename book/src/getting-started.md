@@ -114,6 +114,10 @@ path = "."
 release_type = "node"  # or rust, python, java, php, ruby, go, helm, generic
 ```
 
+Prefer a tidier root? The file can also live in `.config/` or your forge's
+directory, such as `.github/` — see
+[Where to Put It](./configuration.md#where-to-put-it).
+
 See [Configuration](./configuration.md) for monorepos, prereleases,
 changelog customization, and the full option list.
 

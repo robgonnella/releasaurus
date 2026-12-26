@@ -91,6 +91,17 @@ pub const TAGGED_LABEL: &str = "releasaurus::tagged";
 /// On GitHub and Gitea the `::` is treated as literal characters.
 pub const PENDING_LABEL: &str = "releasaurus::pending";
 
+/// Directory GitHub reads its own repository files from.
+pub const GITHUB_CONFIG_DIR: &str = ".github";
+/// Directory GitLab reads its own repository files from.
+pub const GITLAB_CONFIG_DIR: &str = ".gitlab";
+/// Directory Gitea reads its own repository files from.
+pub const GITEA_CONFIG_DIR: &str = ".gitea";
+/// Directory Forgejo reads its own repository files from.
+pub const FORGEJO_CONFIG_DIR: &str = ".forgejo";
+/// Directory Azure DevOps reads its own repository files from.
+pub const AZURE_DEVOPS_CONFIG_DIR: &str = ".azuredevops";
+
 /// Represents the default token variable names that are checked for
 /// authenticating each forge type
 #[derive(Clone, Copy, strum::Display)]
