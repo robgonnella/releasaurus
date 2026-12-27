@@ -12,7 +12,8 @@ RUN apk add --update --no-cache curl \
 ################################################################################
 # Final Alpine
 ################################################################################
-FROM alpine:3.23 AS alpine
+FROM alpine:3.24 AS alpine
+RUN apk add --update --no-cache git
 COPY --from=builder /usr/local/cargo/bin/releasaurus /usr/local/bin
 ENTRYPOINT [ "releasaurus" ]
 

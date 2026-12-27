@@ -13,4 +13,8 @@ runs:
   entrypoint: sh
   args:
     - -c
-    - releasaurus ${{ inputs.command }} ${{ inputs.command_args }}
+    # The runner's user owns the checkout, but the container runs as root, so
+    # git refuses to open it for --local-path unless it is marked as safe.
+    - >-
+      git config --global --add safe.directory "$GITHUB_WORKSPACE" || true;
+      releasaurus ${{ inputs.command }} ${{ inputs.command_args }}

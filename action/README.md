@@ -81,7 +81,11 @@ jobs:
 
 When passing `--local-path` to use a local clone for git operations,
 the checkout must include the full commit history and all tags back
-to the previous release. Use `fetch-depth: 0` on the checkout step:
+to the previous release. Use `fetch-depth: 0` on the checkout step.
+
+The action runs from the root of the checkout, so pass `--local-path .`.
+Don't use `${{ github.workspace }}`: it can expand to a path on the runner
+that doesn't exist inside the action's container.
 
 ```yaml
 name: Release
@@ -103,7 +107,7 @@ jobs:
           command_args: >-
             --forge github
             --repo ${{ github.server_url }}/${{ github.repository }}
-            --local-path ${{ github.workspace }}
+            --local-path .
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
@@ -137,7 +141,7 @@ jobs:
           command_args: >-
             --forge forgejo
             --repo ${{ github.server_url }}/${{ github.repository }}
-            --local-path ${{ github.workspace }}
+            --local-path .
         env:
           RELEASAURUS_FORGEJO_TOKEN: ${{ secrets.RELEASE_TOKEN }}
 ```
