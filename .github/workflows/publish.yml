@@ -161,6 +161,8 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GH_TEST_TOKEN }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # required for --local-path
       - name: get next-release
         uses: ./action
         with:
@@ -170,6 +172,20 @@ jobs:
             --forge github
             --repo ${{ github.server_url }}/${{ github.repository }}
             --base-branch ${{ github.head_ref || github.ref_name }}
+            --debug
+      # A tag checkout has no local branches, and hybrid mode needs one
+      - name: create local main branch
+        run: git branch main origin/main
+      - name: get next-release (hybrid)
+        uses: ./action
+        with:
+          command: get
+          command_args: >-
+            next-release
+            --forge github
+            --repo ${{ github.server_url }}/${{ github.repository }}
+            --base-branch main
+            --local-path .
             --debug
       - name: release (dry-run)
         uses: ./action
