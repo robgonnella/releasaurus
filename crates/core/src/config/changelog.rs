@@ -1,5 +1,5 @@
+use crate::config::merge::Merge;
 use derive_builder::Builder;
-use merge::Merge;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -51,25 +51,34 @@ fn default_include_pr_link() -> bool {
 
 /// Changelog configuration (applies to all packages)
 #[derive(
-    Debug, Clone, Default, Serialize, Deserialize, JsonSchema, Builder, Merge,
+    Debug, Clone, Default, Serialize, Deserialize, JsonSchema, Builder,
 )]
 #[builder(setter(into, strip_option), default)]
 #[serde(default, deny_unknown_fields)] // Use default for missing fields
 pub struct ChangelogConfig {
     /// Main changelog body template.
-    #[merge(strategy = merge::option::overwrite_none)]
     #[schemars(default = "default_body")]
     pub body: Option<String>,
     /// Includes commit author name in default body template
-    #[merge(strategy = merge::option::overwrite_none)]
     #[schemars(default = "default_include_author")]
     pub include_author: Option<bool>,
     /// Includes related PR links for each commit if they exist
-    #[merge(strategy = merge::option::overwrite_none)]
     #[schemars(default = "default_include_pr_link")]
     pub include_pr_link: Option<bool>,
     /// Aggregates changelogs from prior prereleases when graduating
-    #[merge(strategy = merge::option::overwrite_none)]
     #[schemars(default = "default_aggregate_prereleases")]
     pub aggregate_prereleases: Option<bool>,
+}
+
+impl Merge for ChangelogConfig {
+    fn merge(self, fallback: Self) -> Self {
+        Self {
+            body: self.body.or(fallback.body),
+            include_author: self.include_author.or(fallback.include_author),
+            include_pr_link: self.include_pr_link.or(fallback.include_pr_link),
+            aggregate_prereleases: self
+                .aggregate_prereleases
+                .or(fallback.aggregate_prereleases),
+        }
+    }
 }

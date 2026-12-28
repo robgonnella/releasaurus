@@ -1,5 +1,5 @@
+use crate::config::merge::Merge;
 use indexmap::IndexMap;
-use merge::Merge;
 use regex::Regex;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -44,20 +44,16 @@ pub enum Group {
 /// wide (`"99"` would otherwise sort after `"100"`).
 pub const MAX_PARSER_ORDER: u8 = 99;
 
-#[derive(Debug, Default, Clone, Serialize, Deserialize, Merge, JsonSchema)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Parser {
     #[schemars(with = "String")]
     #[serde(default, with = "serde_regex")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub pattern: Option<Regex>,
-    #[merge(strategy = merge::option::overwrite_none)]
     pub title: Option<String>,
-    #[merge(strategy = merge::option::overwrite_none)]
     pub skip: Option<bool>,
     /// Position of this group in the changelog, `0`-`99`, lowest first.
     /// Groups sharing an order are ordered by title.
-    #[merge(strategy = merge::option::overwrite_none)]
     #[schemars(range(min = 0, max = 99))]
     pub order: Option<u8>,
 }
@@ -100,6 +96,17 @@ impl Parser {
 
     pub fn title_and_skip(&self) -> (String, bool) {
         (self.group_title(), self.skip.unwrap_or_default())
+    }
+}
+
+impl Merge for Parser {
+    fn merge(self, fallback: Self) -> Self {
+        Self {
+            pattern: self.pattern.or(fallback.pattern),
+            title: self.title.or(fallback.title),
+            skip: self.skip.or(fallback.skip),
+            order: self.order.or(fallback.order),
+        }
     }
 }
 
@@ -188,8 +195,8 @@ pub static NAMED_PARSERS: LazyLock<IndexMap<Group, Parser>> =
         ])
     });
 
-#[derive(Debug, Default, Clone, Serialize, Deserialize, Merge, JsonSchema)]
-pub struct ParserList(#[merge(strategy = merge::vec::append)] pub Vec<Parser>);
+#[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct ParserList(pub Vec<Parser>);
 
 #[cfg(test)]
 mod tests {

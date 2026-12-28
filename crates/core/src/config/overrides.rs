@@ -2,7 +2,6 @@
  * These are optional and provided as a way for consumers to dynamically
  * modify config based on cli options
  */
-use merge::Merge;
 use std::collections::HashMap;
 
 use crate::config::{
@@ -15,15 +14,11 @@ use crate::config::{
 /// Applied on top of global overrides and the package's TOML
 /// config. Only `Some` values take effect; `None` means "use the
 /// resolved default."
-#[derive(Debug, Clone, Merge)]
+#[derive(Debug, Clone)]
 pub struct PackageOverrides {
-    #[merge(strategy = merge::option::overwrite_none)]
     pub tag_prefix: Option<String>,
-    #[merge(strategy = merge::option::overwrite_none)]
     pub prerelease_suffix: Option<String>,
-    #[merge(strategy = merge::option::overwrite_none)]
     pub prerelease_strategy: Option<PrereleaseStrategy>,
-    #[merge(strategy = merge::option::overwrite_none)]
     pub version_type: Option<VersionType>,
 }
 
@@ -31,17 +26,12 @@ pub struct PackageOverrides {
 ///
 /// Typically sourced from CLI flags. Only `Some` values take
 /// effect.
-#[derive(Debug, Clone, Default, Merge)]
+#[derive(Debug, Clone, Default)]
 pub struct GlobalOverrides {
-    #[merge(strategy = merge::option::overwrite_none)]
     pub base_branch: Option<String>,
-    #[merge(strategy = merge::option::overwrite_none)]
     pub tag_prefix: Option<String>,
-    #[merge(strategy = merge::option::overwrite_none)]
     pub prerelease_suffix: Option<String>,
-    #[merge(strategy = merge::option::overwrite_none)]
     pub prerelease_strategy: Option<PrereleaseStrategy>,
-    #[merge(strategy = merge::option::overwrite_none)]
     pub version_type: Option<VersionType>,
 }
 

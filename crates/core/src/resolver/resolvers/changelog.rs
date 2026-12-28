@@ -1,5 +1,6 @@
 use crate::config::{
     changelog::{ChangelogConfig, DEFAULT_BODY},
+    merge::Merge,
     package::PackageConfig,
 };
 
@@ -7,15 +8,11 @@ pub fn resolve_changelog_config(
     package_config: &PackageConfig,
     resolved_default_changelog_config: &ChangelogConfig,
 ) -> ChangelogConfig {
-    let mut package_changelog = package_config.changelog.clone();
-
-    merge::option::recurse(
-        &mut package_changelog,
-        Some(resolved_default_changelog_config.clone()),
-    );
-
-    // get package changelog config
-    let mut changelog_config = package_changelog.unwrap_or_default();
+    let mut changelog_config = package_config
+        .changelog
+        .clone()
+        .unwrap_or_default()
+        .merge(resolved_default_changelog_config.clone());
 
     changelog_config.body = changelog_config.body.or(Some(DEFAULT_BODY.into()));
 
@@ -75,8 +72,8 @@ mod tests {
         assert_eq!(config.body, Some(DEFAULT_BODY.into()));
     }
 
-    /// `merge::option::recurse` merges the two tables field by field, so a
-    /// package setting only `body` still inherits every other default.
+    /// The two tables merge field by field, so a package setting only `body`
+    /// still inherits every other default.
     #[test]
     fn resolve_changelog_config_merges_field_by_field() {
         let mut pkg = create_test_package("test");
@@ -107,10 +104,9 @@ mod tests {
         );
     }
 
-    /// An explicit `false` on the package is not the same as unset: the
-    /// `overwrite_none` strategy only fills fields the package left `None`,
-    /// so an opt-out survives a `[defaults]` that opts in — while sibling
-    /// fields still inherit.
+    /// An explicit `false` on the package is not the same as unset: defaults
+    /// only fill fields the package left `None`, so an opt-out survives a
+    /// `[defaults]` that opts in — while sibling fields still inherit.
     #[test]
     fn resolve_changelog_config_keeps_an_explicit_false_over_defaults() {
         let mut pkg = create_test_package("test");
