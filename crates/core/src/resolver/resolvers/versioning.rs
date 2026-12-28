@@ -1,9 +1,9 @@
 use indexmap::IndexMap;
-use merge::Merge;
 use regex::Regex;
 
 use crate::{
     config::{
+        merge::Merge,
         overrides::{GlobalOverrides, PackageOverridesHash},
         package::PackageConfig,
         versioning::{
@@ -35,15 +35,13 @@ pub fn resolve_versioning(
 ) -> Result<VersioningConfig> {
     let package_versioning = package_config.versioning.as_ref();
 
-    // Package config is the left side of the merge. Every scalar field uses
-    // the `overwrite_none` strategy, so package values win and global values
-    // only fill in the fields the package left unset. The two parser fields
-    // are excluded from this merge and resolved separately below.
-    let mut final_versioning = package_versioning.cloned();
-
-    merge::option::recurse(&mut final_versioning, default_versioning.cloned());
-
-    let mut final_versioning = final_versioning.unwrap_or_default();
+    // Package values win and global values only fill in the fields the package
+    // left unset. `prerelease` and `named_parsers` are excluded from this merge
+    // and resolved separately below.
+    let mut final_versioning = package_versioning
+        .cloned()
+        .unwrap_or_default()
+        .merge(default_versioning.cloned().unwrap_or_default());
 
     // CLI overrides sit above both config tiers, so they are layered on
     // after the merge: global first, then per-package, which wins.
@@ -124,21 +122,19 @@ fn resolve_named_parsers(
     let mut parsers = IndexMap::with_capacity(NAMED_PARSERS.len());
 
     for (group, builtin) in NAMED_PARSERS.iter() {
-        let mut parser = package_parsers
+        // An absent tier contributes a `Parser` of all `None`, which falls
+        // through to the next one - no need to special-case it.
+        let parser = package_parsers
             .and_then(|p| p.get(group))
             .cloned()
-            .unwrap_or_default();
-
-        // An absent tier contributes a `Parser` of all `None`, which is a
-        // no-op under `overwrite_none` - no need to special-case it.
-        parser.merge(
-            defaults_parsers
-                .and_then(|p| p.get(group))
-                .cloned()
-                .unwrap_or_default(),
-        );
-
-        parser.merge(builtin.clone());
+            .unwrap_or_default()
+            .merge(
+                defaults_parsers
+                    .and_then(|p| p.get(group))
+                    .cloned()
+                    .unwrap_or_default(),
+            )
+            .merge(builtin.clone());
 
         log::debug!("resolved parser: group={group}, parser={parser:?}");
 
@@ -152,7 +148,7 @@ fn resolve_named_parsers(
 /// order tag, and orders outside the two-digit range.
 ///
 /// A blank title still matches commits, but groups them under an empty
-/// changelog heading. `overwrite_none` only fills in `None`, so an explicit
+/// changelog heading. Merging only fills in `None`, so an explicit
 /// `title = ""` survives the merge with the built-in default and has to be
 /// caught here.
 fn validate_named_parsers(parsers: &IndexMap<Group, Parser>) -> Result<()> {
@@ -880,9 +876,9 @@ mod tests {
 
     #[test]
     fn resolve_versioning_rejects_named_parser_with_blank_title() {
-        // An explicit empty title survives the `overwrite_none` merge with the
-        // built-in default, so it has to be rejected rather than rendering as
-        // a bare "### " heading.
+        // An explicit empty title survives the merge with the built-in
+        // default, so it has to be rejected rather than rendering as a bare
+        // "### " heading.
         let package = package_with_versioning(VersioningConfig {
             named_parsers: Some(IndexMap::from([(
                 Group::CI,

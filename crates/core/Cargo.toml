@@ -41,7 +41,6 @@ graphql_client = "0.14.0"
 indexmap.workspace = true
 log.workspace = true
 md5 = "0.8.1"
-merge.workspace = true
 next_version = "0.3.6"
 octocrab = { version = "0.55.6", features = ["stream"] }
 quick-xml = "0.43.0"

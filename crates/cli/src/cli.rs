@@ -1,10 +1,10 @@
 //! CLI top-level definition for release automation workflow.
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use merge::Merge;
 use percent_encoding::percent_decode_str;
 use releasaurus_core::{
     config::{
+        merge::Merge,
         overrides::{CommitModifiers, GlobalOverrides, PackageOverrides},
         prerelease::PrereleaseStrategy,
         repository::RewordedCommit,
@@ -341,20 +341,31 @@ pub struct PackagePathOverride {
     pub value: String,
 }
 
-#[derive(Debug, Clone, Merge, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CliPackageOverrides {
-    #[merge(strategy = merge::option::overwrite_none)]
     pub tag_prefix: Option<String>,
-    #[merge(strategy = merge::option::overwrite_none)]
     #[serde(rename = "versioning.version_type")]
     pub version_type: Option<VersionType>,
     #[serde(rename = "versioning.prerelease.suffix")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub prerelease_suffix: Option<String>,
     #[serde(rename = "versioning.prerelease.strategy")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub prerelease_strategy: Option<PrereleaseStrategy>,
+}
+
+impl Merge for CliPackageOverrides {
+    fn merge(self, fallback: Self) -> Self {
+        Self {
+            tag_prefix: self.tag_prefix.or(fallback.tag_prefix),
+            version_type: self.version_type.or(fallback.version_type),
+            prerelease_suffix: self
+                .prerelease_suffix
+                .or(fallback.prerelease_suffix),
+            prerelease_strategy: self
+                .prerelease_strategy
+                .or(fallback.prerelease_strategy),
+        }
+    }
 }
 
 impl From<CliPackageOverrides> for PackageOverrides {
@@ -693,10 +704,11 @@ impl Cli {
                             ))
                         })?;
 
+                    // The newer flag wins when a path is repeated.
                     if let Some(existing) =
-                        map.get(&path_override.package_name).cloned()
+                        map.remove(&path_override.package_name)
                     {
-                        overrides.merge(existing);
+                        overrides = overrides.merge(existing);
                     }
 
                     map.insert(path_override.package_name.clone(), overrides);
@@ -847,6 +859,33 @@ mod tests {
         );
         assert!(overrides["frontend"].tag_prefix.is_none());
         assert_eq!(overrides["backend"].tag_prefix.as_deref(), Some("api-v"));
+    }
+
+    #[test]
+    fn get_package_overrides_last_value_wins_for_a_repeated_path() {
+        let cli = Cli::try_parse_from([
+            "releasaurus",
+            "release-pr",
+            "--set-package",
+            "frontend.tag_prefix=fe-v",
+            "--set-package",
+            "frontend.versioning.prerelease.suffix=alpha",
+            "--set-package",
+            "frontend.versioning.prerelease.suffix=beta",
+        ])
+        .expect("repeated override paths should parse");
+
+        let overrides = cli.get_package_overrides().unwrap();
+
+        assert_eq!(
+            overrides["frontend"].prerelease_suffix.as_deref(),
+            Some("beta")
+        );
+        assert_eq!(
+            overrides["frontend"].tag_prefix.as_deref(),
+            Some("fe-v"),
+            "repeating one path must not drop the others"
+        );
     }
 
     /// An empty suffix disables prerelease for a single package, so it

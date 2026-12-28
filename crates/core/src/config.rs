@@ -9,6 +9,7 @@
 
 pub mod changelog;
 pub mod defaults;
+pub mod merge;
 pub mod overrides;
 pub mod package;
 pub mod prerelease;
