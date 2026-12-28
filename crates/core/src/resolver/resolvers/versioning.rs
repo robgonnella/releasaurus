@@ -262,6 +262,7 @@ mod tests {
 
     use crate::config::{
         overrides::{GlobalOverrides, PackageOverrides},
+        prerelease::{PrereleaseConfig, PrereleaseStrategy},
         versioning::{ParserList, VersionType},
     };
 
@@ -664,6 +665,43 @@ mod tests {
                 .as_ref()
                 .map(|p| p.as_str().to_string())
         );
+    }
+
+    #[test]
+    fn resolve_versioning_without_package_versioning_inherits_global() {
+        let default_versioning = VersioningConfig {
+            prerelease: Some(PrereleaseConfig {
+                suffix: "beta".into(),
+                strategy: PrereleaseStrategy::Static,
+            }),
+            named_parsers: Some(IndexMap::from([(
+                Group::CI,
+                Parser {
+                    pattern: None,
+                    title: Some("Pipelines".into()),
+                    skip: Some(true),
+                    order: None,
+                },
+            )])),
+            ..VersioningConfig::default()
+        };
+
+        let resolved = resolve_versioning(
+            "frontend",
+            &PackageConfig::default(),
+            Some(&default_versioning),
+            &HashMap::new(),
+            &GlobalOverrides::default(),
+        )
+        .unwrap();
+
+        let prerelease = resolved.prerelease.unwrap();
+        assert_eq!(prerelease.suffix, "beta");
+        assert_eq!(prerelease.strategy, PrereleaseStrategy::Static);
+
+        let ci = &resolved.named_parsers.unwrap()[&Group::CI];
+        assert_eq!(ci.title.as_deref(), Some("Pipelines"));
+        assert_eq!(ci.skip, Some(true));
     }
 
     #[test]
