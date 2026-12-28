@@ -1,8 +1,8 @@
 //! CLI top-level definition for release automation workflow.
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use git_url_parse::GitUrl;
 use merge::Merge;
+use percent_encoding::percent_decode_str;
 use releasaurus_core::{
     config::{
         overrides::{CommitModifiers, GlobalOverrides, PackageOverrides},
@@ -31,6 +31,7 @@ use std::{
     str::FromStr,
     sync::Arc,
 };
+use url::Url;
 
 pub mod get;
 
@@ -229,7 +230,7 @@ impl ForgeArgs {
 /// `None` for self-hosted instances or unparseable URLs — those require
 /// `--forge` to be passed explicitly.
 fn infer_forge_from_url(url: &str) -> Option<ForgeType> {
-    let host = GitUrl::parse(url).ok()?.host()?.to_lowercase();
+    let host = Url::parse(url).ok()?.host()?.to_string().to_lowercase();
     match host.as_str() {
         "github.com" => Some(ForgeType::Github),
         "gitlab.com" => Some(ForgeType::Gitlab),
@@ -241,18 +242,14 @@ fn infer_forge_from_url(url: &str) -> Option<ForgeType> {
 }
 
 fn git_url_to_repo_url(url: &str) -> Result<RepoUrl> {
-    let git_url = GitUrl::parse(url).map_err(|e| {
+    let git_url = Url::parse(url).map_err(|e| {
         ReleasaurusError::InvalidArgs(format!(
             "failed to parse repo url as git url: {}",
             e
         ))
     })?;
 
-    let url_scheme = git_url.scheme().ok_or(ReleasaurusError::InvalidArgs(
-        "failed to parse scheme from repo url".into(),
-    ))?;
-
-    let scheme = match url_scheme {
+    let scheme = match git_url.scheme() {
         "https" => Ok(Scheme::Https),
         "http" => Ok(Scheme::Http),
         _ => Err(ReleasaurusError::InvalidArgs(
@@ -295,7 +292,18 @@ fn git_url_to_repo_url(url: &str) -> Result<RepoUrl> {
     }
 
     let port = git_url.port();
-    let token = git_url.password().map(SecretString::from);
+
+    // `Url` keeps the password percent-encoded
+    let token = git_url
+        .password()
+        .map(|password| percent_decode_str(password).decode_utf8())
+        .transpose()
+        .map_err(|_| {
+            ReleasaurusError::InvalidArgs(
+                "token in repo url is not valid utf-8".into(),
+            )
+        })?
+        .map(|token| SecretString::from(token.into_owned()));
 
     Ok(RepoUrl {
         host,
@@ -751,6 +759,8 @@ impl Cli {
 
 #[cfg(test)]
 mod tests {
+    use secrecy::ExposeSecret;
+
     use super::*;
 
     #[tokio::test]
@@ -1061,6 +1071,38 @@ mod tests {
         assert_eq!(repo.owner, "group/sub");
         assert_eq!(repo.name, "project");
         assert_eq!(repo.path, "/group/sub/project");
+    }
+
+    #[test]
+    fn git_url_to_repo_url_extracts_embedded_token() {
+        let cases = [
+            // plain: used as is
+            ("glpat-abc_123.x", "glpat-abc_123.x"),
+            // reserved characters: kept as typed
+            ("abc==", "abc=="),
+            ("abc;1+2", "abc;1+2"),
+            // percent-encoded: decoded
+            ("abc%3D%3D", "abc=="),
+            ("p%40ss", "p@ss"),
+        ];
+
+        for (embedded, expected) in cases {
+            let repo = git_url_to_repo_url(&format!(
+                "https://user:{embedded}@git.example.com/owner/repo"
+            ))
+            .unwrap();
+
+            assert_eq!(repo.token.unwrap().expose_secret(), expected);
+            assert_eq!(repo.host, "git.example.com");
+        }
+    }
+
+    #[test]
+    fn git_url_to_repo_url_rejects_token_with_invalid_utf8() {
+        let result =
+            git_url_to_repo_url("https://user:%FF@git.example.com/owner/repo");
+
+        assert!(matches!(result, Err(ReleasaurusError::InvalidArgs(_))));
     }
 
     #[test]

@@ -445,7 +445,11 @@ impl Forge for Github {
                 self.instance.graphql(&json).await?;
 
             let created = result.repository.start_commit.committed_date;
-            let since = DateTime::parse_from_rfc3339(&created)?.to_utc();
+            let since = created.parse().map_err(|err| {
+                ReleasaurusError::forge(format!(
+                    "invalid commit date '{created}': {err}"
+                ))
+            })?;
 
             self.instance
                 .repos(&self.url.owner, &self.url.name)
@@ -524,7 +528,7 @@ impl Forge for Github {
             if let Some(committer) = commit.commit.committer
                 && let Some(date) = committer.date
             {
-                timestamp = date.timestamp();
+                timestamp = date.as_second();
             }
 
             let sha = commit.sha.clone();
@@ -966,7 +970,7 @@ impl Forge for Github {
 
 #[cfg(test)]
 mod tests {
-    use wiremock::matchers::{method, path};
+    use wiremock::matchers::{method, path, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     use super::*;
@@ -1064,6 +1068,105 @@ mod tests {
             ))
             .mount(server)
             .await;
+    }
+
+    async fn mount_start_commit_date(server: &MockServer, date: &str) {
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                serde_json::json!({
+                    "data": {
+                        "repository": {
+                            "startCommit": { "committedDate": date },
+                        },
+                    },
+                }),
+            ))
+            .mount(server)
+            .await;
+    }
+
+    fn commit_json(
+        sha: &str,
+        authored: &str,
+        committed: &str,
+    ) -> serde_json::Value {
+        serde_json::json!({
+            "url": "http://x",
+            "sha": sha,
+            "node_id": "node",
+            "html_url": "http://x",
+            "comments_url": "http://x",
+            "commit": {
+                "url": "http://x",
+                "author": {
+                    "name": "Author",
+                    "email": "author@example.com",
+                    "date": authored,
+                },
+                "committer": {
+                    "name": "Committer",
+                    "email": "committer@example.com",
+                    "date": committed,
+                },
+                "message": "feat: something new",
+                "comment_count": 0,
+                "tree": { "sha": "tree-sha", "url": "http://x" },
+            },
+            "author": null,
+            "committer": null,
+            "parents": [],
+        })
+    }
+
+    #[tokio::test]
+    async fn get_commits_returns_commits_made_since_the_starting_sha() {
+        let start_date = "2026-10-05T12:00:00Z";
+        let start = commit_json("start-sha", start_date, start_date);
+        let new = commit_json(
+            "new-sha",
+            "2026-10-01T00:00:00Z",
+            "2026-10-06T12:00:00Z",
+        );
+
+        let server = MockServer::start().await;
+        mount_start_commit_date(&server, start_date).await;
+        Mock::given(method("GET"))
+            .and(path(format!("{REPO_ROUTE}/commits")))
+            .and(query_param("since", start_date))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!([new, start])),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(format!("{REPO_ROUTE}/commits/new-sha")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&new))
+            .mount(&server)
+            .await;
+
+        let commits = make_github(&server)
+            .get_commits(None, Some("start-sha".into()))
+            .await
+            .unwrap();
+
+        assert_eq!(commits.len(), 1);
+        assert_eq!(commits[0].id, "new-sha");
+        // 2026-10-06T12:00:00Z, the committer date rather than the author's
+        assert_eq!(commits[0].timestamp, 1_791_288_000);
+    }
+
+    #[tokio::test]
+    async fn get_commits_errors_when_the_starting_date_is_malformed() {
+        let server = MockServer::start().await;
+        mount_start_commit_date(&server, "not-a-date").await;
+
+        let result = make_github(&server)
+            .get_commits(None, Some("start-sha".into()))
+            .await;
+
+        assert!(matches!(result, Err(ReleasaurusError::ForgeError(_))));
     }
 
     #[tokio::test]

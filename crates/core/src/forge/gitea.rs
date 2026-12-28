@@ -222,10 +222,7 @@ impl Gitea {
 
     async fn pending_label_exists(&self) -> Result<bool> {
         let all_labels = self.get_all_labels().await?;
-        if all_labels.iter().any(|l| l.name == PENDING_LABEL) {
-            return Ok(true);
-        }
-        Ok(false)
+        Ok(all_labels.iter().any(|l| l.name == PENDING_LABEL))
     }
 
     /// Lists every commit sha belonging to pull request `pr_number`.
