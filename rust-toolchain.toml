@@ -1,5 +1,5 @@
 [toolchain]
-channel = "1.98.0"
+channel = "1.101.0"
 components = ["clippy", "rust-analyzer", "rustfmt"]
 targets = [
   "x86_64-unknown-linux-musl",

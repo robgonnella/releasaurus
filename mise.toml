@@ -2,7 +2,7 @@
 _.file = ".env"
 
 [tools]
-just = "1.49.0"
+just = "1.60.0"
 
 # rust automatically configured from rust-toolchain.toml
 [settings]

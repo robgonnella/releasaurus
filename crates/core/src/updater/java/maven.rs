@@ -48,7 +48,7 @@ impl Maven {
             match reader.read_event() {
                 Ok(Event::Start(ref e)) => {
                     depth += 1;
-                    if e.name().as_ref() == b"version" {
+                    if e.name().as_ref() == "version" {
                         // Check if we're at the project level (depth should be 2: project > version)
                         if depth == 2 {
                             in_project_version = true;
@@ -59,7 +59,7 @@ impl Maven {
                 }
                 Ok(Event::End(ref e)) => {
                     depth -= 1;
-                    if e.name().as_ref() == b"version" {
+                    if e.name().as_ref() == "version" {
                         in_version_element = false;
                         if in_project_version {
                             in_project_version = false;

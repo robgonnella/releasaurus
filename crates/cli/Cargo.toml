@@ -24,17 +24,18 @@ name = "releasaurus"
 path = "src/main.rs"
 
 [dependencies]
-clap = { version = "4.6.7", features = ["derive", "env"] }
+clap = { version = "4.6.10", features = ["derive", "env"] }
 color-eyre.workspace = true
-git-url-parse = "0.6.0"
 log.workspace = true
 merge.workspace = true
+percent-encoding = "2.3.2"
 releasaurus-core = { path = "../core", version = "1.4.2" }
 secrecy.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 simplelog = "0.12.2"
 tokio.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 tempfile = "3.27.0"
