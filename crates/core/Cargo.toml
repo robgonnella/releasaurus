@@ -42,7 +42,7 @@ indexmap.workspace = true
 log.workspace = true
 md5 = "0.8.1"
 next_version = "0.3.6"
-octocrab = { version = "0.55.6", features = ["stream"] }
+octocrab = { version = "0.55.7", features = ["stream"] }
 quick-xml = "0.43.0"
 regex = "1.13.2"
 reqwest = "0.13.5"
