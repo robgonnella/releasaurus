@@ -36,7 +36,7 @@ use crate::{
             },
             types::{
                 GithubCommitPR, GithubTagResponse, GithubTree, GithubTreeEntry,
-                TREE_BLOB_MODE, TREE_BLOB_TYPE, Tree,
+                TAG_OBJECT_TYPE, TREE_BLOB_MODE, TREE_BLOB_TYPE, Tree,
             },
         },
         request::{
@@ -310,17 +310,13 @@ impl Forge for Github {
         &self,
         tag: &str,
     ) -> Result<ReleaseByTagResponse> {
-        let tag_ref = self
-            .instance
-            .repos(&self.url.owner, &self.url.name)
-            .get_ref(&Reference::Tag(tag.into()))
-            .await?;
-
-        let sha = match tag_ref.object {
-            Object::Commit { sha, .. } => sha,
-            Object::Tag { sha, .. } => sha,
-            _ => "".into(),
-        };
+        let sha = self
+            .get_tag(tag)
+            .await?
+            .ok_or_else(|| {
+                ReleasaurusError::forge(format!("tag not found: {tag}"))
+            })?
+            .sha;
 
         let release = self
             .instance
@@ -732,20 +728,34 @@ impl Forge for Github {
             .get::<GithubTagResponse, _, ()>(&endpoint, None::<&()>)
             .await;
 
-        match response {
-            Ok(data) => Ok(Some(TagResponse {
-                tag: tag_name.to_string(),
-                sha: data.object.sha,
-            })),
-            Err(octocrab::Error::GitHub { source, .. }) => {
-                if source.status_code == StatusCode::NOT_FOUND {
-                    Ok(None)
-                } else {
-                    Err(ReleasaurusError::forge(source.message))
-                }
+        let mut object = match response {
+            Ok(data) => data.object,
+            Err(octocrab::Error::GitHub { source, .. })
+                if source.status_code == StatusCode::NOT_FOUND =>
+            {
+                return Ok(None);
             }
-            Err(err) => Err(ReleasaurusError::forge(err.to_string())),
+            Err(err) => return Err(err.into()),
+        };
+
+        // An annotated tag's ref names a tag object, which can itself point
+        // at another tag object, so follow them down to the commit.
+        while object.kind == TAG_OBJECT_TYPE {
+            let endpoint = format!(
+                "{}/repos/{}/{}/git/tags/{}",
+                self.base_uri, self.url.owner, self.url.name, object.sha
+            );
+
+            let data: GithubTagResponse =
+                self.instance.get(&endpoint, None::<&()>).await?;
+
+            object = data.object;
         }
+
+        Ok(Some(TagResponse {
+            tag: tag_name.to_string(),
+            sha: object.sha,
+        }))
     }
 
     async fn get_open_release_pr(
@@ -951,5 +961,208 @@ impl Forge for Github {
             .await?;
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+    use crate::forge::config::Scheme;
+
+    const REPO_ROUTE: &str = "/repos/foo/bar";
+
+    /// Builds a `Github` against `server` without the repository lookup
+    /// `Github::new` makes.
+    fn make_github(server: &MockServer) -> Github {
+        rustls::crypto::aws_lc_rs::default_provider()
+            .install_default()
+            .ok();
+
+        let base_uri = server.uri();
+        let instance = Octocrab::builder()
+            .base_uri(base_uri.clone())
+            .unwrap()
+            .build()
+            .unwrap();
+
+        Github {
+            url: RepoUrl {
+                scheme: Scheme::Http,
+                host: server.address().to_string(),
+                owner: "foo".into(),
+                name: "bar".into(),
+                path: "/foo/bar".into(),
+                port: None,
+                token: None,
+            },
+            commit_search_depth: DEFAULT_COMMIT_SEARCH_DEPTH,
+            tag_search_depth: DEFAULT_TAG_SEARCH_DEPTH,
+            git_user: None,
+            base_uri,
+            instance,
+            default_branch: "main".into(),
+            release_link_base_url: Url::parse("http://x/releases/").unwrap(),
+            compare_link_base_url: Url::parse("http://x/compare/").unwrap(),
+        }
+    }
+
+    /// Mounts `route` with a response whose tag `object` is `kind` at `sha`,
+    /// the shape shared by GitHub's ref and tag object endpoints.
+    async fn mount_tag_object(
+        server: &MockServer,
+        route: &str,
+        kind: &str,
+        sha: &str,
+    ) {
+        Mock::given(method("GET"))
+            .and(path(format!("{REPO_ROUTE}/git/{route}")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                serde_json::json!({
+                    "ref": "refs/tags/v1.0.0",
+                    "node_id": "node",
+                    "url": "http://x",
+                    "object": { "type": kind, "sha": sha, "url": "http://x" },
+                }),
+            ))
+            .mount(server)
+            .await;
+    }
+
+    async fn mount_tag_not_found(server: &MockServer, route: &str) {
+        Mock::given(method("GET"))
+            .and(path(format!("{REPO_ROUTE}/{route}")))
+            .respond_with(
+                ResponseTemplate::new(404).set_body_json(
+                    serde_json::json!({ "message": "Not Found" }),
+                ),
+            )
+            .mount(server)
+            .await;
+    }
+
+    async fn mount_release(server: &MockServer) {
+        Mock::given(method("GET"))
+            .and(path(format!("{REPO_ROUTE}/releases/tags/v1.0.0")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                serde_json::json!({
+                    "url": "http://x",
+                    "html_url": "http://x",
+                    "assets_url": "http://x",
+                    "upload_url": "http://x",
+                    "id": 1,
+                    "node_id": "node",
+                    "tag_name": "v1.0.0",
+                    "target_commitish": "main",
+                    "draft": false,
+                    "prerelease": false,
+                    "body": "the notes",
+                    "assets": [],
+                }),
+            ))
+            .mount(server)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn get_tag_returns_the_commit_of_a_lightweight_tag() {
+        let server = MockServer::start().await;
+        mount_tag_object(&server, "ref/tags/v1.0.0", "commit", "commit-sha")
+            .await;
+
+        let tag = make_github(&server)
+            .get_tag("v1.0.0")
+            .await
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(tag.tag, "v1.0.0");
+        assert_eq!(tag.sha, "commit-sha");
+    }
+
+    #[tokio::test]
+    async fn get_tag_resolves_annotated_tag_to_its_commit() {
+        let server = MockServer::start().await;
+        mount_tag_object(&server, "ref/tags/v1.0.0", "tag", "tag-sha").await;
+        mount_tag_object(&server, "tags/tag-sha", "commit", "commit-sha").await;
+
+        let tag = make_github(&server)
+            .get_tag("v1.0.0")
+            .await
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(tag.tag, "v1.0.0");
+        assert_eq!(tag.sha, "commit-sha");
+    }
+
+    /// Git allows an annotated tag to point at another annotated tag.
+    #[tokio::test]
+    async fn get_tag_resolves_nested_annotated_tags_to_their_commit() {
+        let server = MockServer::start().await;
+        mount_tag_object(&server, "ref/tags/v1.0.0", "tag", "outer-sha").await;
+        mount_tag_object(&server, "tags/outer-sha", "tag", "inner-sha").await;
+        mount_tag_object(&server, "tags/inner-sha", "commit", "commit-sha")
+            .await;
+
+        let tag = make_github(&server)
+            .get_tag("v1.0.0")
+            .await
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(tag.sha, "commit-sha");
+    }
+
+    #[tokio::test]
+    async fn get_tag_returns_none_when_the_tag_does_not_exist() {
+        let server = MockServer::start().await;
+        mount_tag_not_found(&server, "git/ref/tags/v9.9.9").await;
+
+        let tag = make_github(&server).get_tag("v9.9.9").await.unwrap();
+
+        assert!(tag.is_none());
+    }
+
+    /// The tag exists here, so reporting it as missing would send the
+    /// caller off to create it again.
+    #[tokio::test]
+    async fn get_tag_errors_when_the_tag_object_cannot_be_read() {
+        let server = MockServer::start().await;
+        mount_tag_object(&server, "ref/tags/v1.0.0", "tag", "tag-sha").await;
+        mount_tag_not_found(&server, "git/tags/tag-sha").await;
+
+        let result = make_github(&server).get_tag("v1.0.0").await;
+
+        assert!(matches!(result, Err(ReleasaurusError::ForgeError(_))));
+    }
+
+    #[tokio::test]
+    async fn get_release_by_tag_resolves_annotated_tag_to_its_commit() {
+        let server = MockServer::start().await;
+        mount_tag_object(&server, "ref/tags/v1.0.0", "tag", "tag-sha").await;
+        mount_tag_object(&server, "tags/tag-sha", "commit", "commit-sha").await;
+        mount_release(&server).await;
+
+        let release = make_github(&server)
+            .get_release_by_tag("v1.0.0")
+            .await
+            .unwrap();
+
+        assert_eq!(release.tag, "v1.0.0");
+        assert_eq!(release.sha, "commit-sha");
+        assert_eq!(release.notes, "the notes");
+    }
+
+    #[tokio::test]
+    async fn get_release_by_tag_errors_when_the_tag_does_not_exist() {
+        let server = MockServer::start().await;
+        mount_tag_not_found(&server, "git/ref/tags/v1.0.0").await;
+
+        let result = make_github(&server).get_release_by_tag("v1.0.0").await;
+
+        assert!(matches!(result, Err(ReleasaurusError::ForgeError(_))));
     }
 }

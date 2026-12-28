@@ -683,28 +683,19 @@ impl Forge for LocalRepo {
     async fn get_tag(&self, tag_name: &str) -> Result<Option<TagResponse>> {
         let repo = self.repo.lock().await;
 
-        let references = repo
-            .references()?
-            .filter_map(|r| r.ok())
-            .collect::<Vec<git2::Reference>>();
+        let reference =
+            match repo.find_reference(&format!("refs/tags/{tag_name}")) {
+                Ok(reference) => reference,
+                Err(err) if err.code() == git2::ErrorCode::NotFound => {
+                    return Ok(None);
+                }
+                Err(err) => return Err(err.into()),
+            };
 
-        for reference in references.iter() {
-            if reference.is_tag()
-                && let Ok(tag) = reference.peel_to_tag()
-                && let Ok(name) = tag.name()
-                && name == tag_name
-            {
-                let commit = reference.peel_to_commit()?;
-                let commit_id = commit.id().to_string();
-
-                return Ok(Some(TagResponse {
-                    tag: name.to_string(),
-                    sha: commit_id,
-                }));
-            }
-        }
-
-        Ok(None)
+        Ok(Some(TagResponse {
+            tag: tag_name.to_string(),
+            sha: reference.peel_to_commit()?.id().to_string(),
+        }))
     }
 
     async fn get_open_release_pr(
@@ -1275,6 +1266,43 @@ mod tests {
         let tag = tag_ref.peel_to_tag().unwrap();
         assert_eq!(tag.name().unwrap(), "v1.0.0");
         assert_eq!(tag.target_id(), oid);
+    }
+
+    #[tokio::test]
+    async fn get_tag_resolves_every_kind_of_tag_to_its_commit() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        let oid = add_commit(&repo, "initial commit");
+        let commit = repo.find_object(oid, None).unwrap();
+        let sig = git2::Signature::now("Test", "test@example.com").unwrap();
+
+        repo.tag_lightweight("lightweight", &commit, false).unwrap();
+        let annotated =
+            repo.tag("annotated", &commit, &sig, "msg", false).unwrap();
+        let annotated = repo.find_object(annotated, None).unwrap();
+        repo.tag("nested", &annotated, &sig, "msg", false).unwrap();
+
+        let forge = LocalRepo::new(dir.path(), None).await.unwrap();
+
+        for name in ["lightweight", "annotated", "nested"] {
+            let tag = forge.get_tag(name).await.unwrap().unwrap();
+
+            assert_eq!(tag.tag, name);
+            assert_eq!(tag.sha, oid.to_string(), "tag: {name}");
+        }
+    }
+
+    #[tokio::test]
+    async fn get_tag_ignores_a_branch_with_the_same_name() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        let oid = add_commit(&repo, "initial commit");
+        let commit = repo.find_commit(oid).unwrap();
+        repo.branch("v1.0.0", &commit, false).unwrap();
+
+        let forge = LocalRepo::new(dir.path(), None).await.unwrap();
+
+        assert!(forge.get_tag("v1.0.0").await.unwrap().is_none());
     }
 
     /// `push_branch` must succeed (no-op) when no remote is
