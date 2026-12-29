@@ -25,5 +25,11 @@ additional_manifest_files = [
 ]
 sub_packages = [
   { name = "releasaurus", path = "crates/cli", release_type = "rust" },
-  { name = "releasaurus-core", path = "crates/core", release_type = "rust" }
+  { name = "releasaurus-analyzer", path = "crates/analyzer", release_type = "rust" },
+  { name = "releasaurus-config", path = "crates/config", release_type = "rust" },
+  { name = "releasaurus-core", path = "crates/core", release_type = "rust" },
+  { name = "releasaurus-forge", path = "crates/forge", release_type = "rust" },
+  { name = "releasaurus-orchestrator", path = "crates/orchestrator", release_type = "rust" },
+  { name = "releasaurus-resolver", path = "crates/resolver", release_type = "rust" },
+  { name = "releasaurus-updater", path = "crates/updater", release_type = "rust" }
 ]
