@@ -24,9 +24,7 @@ use releasaurus_forge::{
 };
 use releasaurus_resolver::{ResolvedConfig, ResolvedPackage};
 use releasaurus_types::{FileChange, FileUpdateType, ForgeCommit, Tag};
-use releasaurus_updater::{
-    dispatch::Updater, manager::UpdateManager, package::ManifestTarget,
-};
+use releasaurus_updater::{manager::UpdateManager, package::ManifestTarget};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, rc::Rc};
 
@@ -558,9 +556,8 @@ impl PackageProcessor {
             if let Some(release) = pkg.release {
                 let pkg_config = self.config.package_configs.get(&pkg.name)?;
 
-                let updater = Updater::new(pkg_config.release_type);
-
-                let manifest_targets = updater.manifest_targets(
+                let manifest_targets = UpdateManager::manifest_targets(
+                    pkg_config.release_type,
                     &pkg_config.name,
                     &pkg_config.normalized_workspace_root,
                     &pkg_config.normalized_full_path,
@@ -580,9 +577,8 @@ impl PackageProcessor {
                 let mut sub_packages = vec![];
 
                 for sub in pkg_config.sub_packages.iter() {
-                    let updater = Updater::new(sub.release_type);
-
-                    let sub_targets = updater.manifest_targets(
+                    let sub_targets = UpdateManager::manifest_targets(
+                        sub.release_type,
                         &sub.name,
                         &sub.normalized_workspace_root,
                         &sub.normalized_full_path,

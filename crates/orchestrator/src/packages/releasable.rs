@@ -35,7 +35,7 @@ impl From<&ReleasableSubPackage> for UpdaterSubPackage {
 /// computed next-version tag, changelog notes, and loaded manifest
 /// file content.
 #[derive(Debug, Default, Clone)]
-pub struct ReleasablePackage {
+pub(crate) struct ReleasablePackage {
     pub name: String,
     /// Normalized, repo-relative directory. Manifest ownership is
     /// derived from it.

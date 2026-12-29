@@ -1,16 +1,18 @@
 mod commit_fetcher;
 mod package_processor;
-pub mod packages;
+mod packages;
 mod pr_body;
 mod result;
 
+pub use packages::releasable::{
+    ReleasableSubPackage, SerializableReleasablePackage,
+};
 pub use result::{Error, Result};
 
 use crate::{
     package_processor::{PackageProcessor, PrBranchResult},
     packages::{
         ReleasablePackageGroups,
-        releasable::SerializableReleasablePackage,
         release_pr::{PRBundle, ReleasePRPackage},
     },
     pr_body::{parse_pr_body, pr_body_has_package},
