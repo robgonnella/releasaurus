@@ -10,66 +10,19 @@ repository.workspace = true
 license.workspace = true
 keywords.workspace = true
 categories.workspace = true
-exclude = ["src/bin/gen_schema.rs"]
-
-[package.metadata.cargo-machete]
-ignored = ["serde_regex"]
-
-[features]
-default = []
-_integration_tests = []
 
 [dependencies]
-async-trait = "0.1.95"
-base64 = "0.23.1"
-chrono = "0.4.46"
-color-eyre.workspace = true
-derive_builder = "0.20.2"
-futures-util = "0.3.34"
-git-conventional = "1.1.0"
-git2 = {
-  version = "0.22.0",
-  default-features = false,
-  features = [
-    "https",
-    "vendored-libgit2",
-    "vendored-openssl",
-  ]
-}
-gitlab = "0.1907.0"
-graphql_client = "0.14.0"
-indexmap.workspace = true
-log.workspace = true
-md5 = "0.8.1"
-next_version = "0.3.6"
-octocrab = { version = "0.55.7", features = ["stream"] }
-quick-xml = "0.43.0"
-regex = "1.13.2"
-reqwest = "0.13.5"
-rustls = { version = "0.23", default-features = false }
-schemars = { version = "1.2.3", features = ["indexmap2"] }
-secrecy.workspace = true
-semver = "1.0.28"
-serde.workspace = true
-serde_json.workspace = true
-serde_regex.workspace = true
-strum = { version = "0.28.0", features = ["derive"] }
-tera = "1.20.1"
-thiserror = "2.0.27"
-tl = "0.7.8"
-tokio.workspace = true
-toml = "1.2.3"
-toml_edit = "0.25.22"
-url.workspace = true
+releasaurus-analyzer = { path = "../analyzer", version = "1.4.2" }
+releasaurus-config = { path = "../config", version = "1.4.2" }
+releasaurus-forge = { path = "../forge", version = "1.4.2" }
+releasaurus-orchestrator = { path = "../orchestrator", version = "1.4.2" }
+releasaurus-resolver = { path = "../resolver", version = "1.4.2" }
+releasaurus-updater = { path = "../updater", version = "1.4.2" }
 
 [dev-dependencies]
-mockall = "0.15.0"
-temp-env = "0.3.6"
-tempfile = "3.27.0"
-test-log = "0.2.21"
-wiremock = "0.6"
+async-trait.workspace = true
+tokio.workspace = true
+url.workspace = true
 
-# releasaurus-core is the only crate published as a library, so it is the only
-# one where "downstream crates cannot name this type" is a meaningful finding.
 [lints.rust]
 unnameable_types = "deny"

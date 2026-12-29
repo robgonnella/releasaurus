@@ -87,8 +87,7 @@ To target a custom platform, implement `Forge` from
 ```rust,no_run
 use async_trait::async_trait;
 use releasaurus_core::{
-    forge::{request::GetFileContentRequest, traits::Forge},
-    result::Result,
+    forge::{request::GetFileContentRequest, traits::Forge, result::Result},
 };
 use url::Url;
 # use releasaurus_core::{

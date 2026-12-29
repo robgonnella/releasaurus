@@ -1,0 +1,34 @@
+[package]
+name = "releasaurus-updater"
+version = "1.4.2"
+edition.workspace = true
+rust-version = "1.94.1"
+description.workspace = true
+readme = "README.md"
+homepage.workspace = true
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+indexmap.workspace = true
+log.workspace = true
+md5.workspace = true
+quick-xml.workspace = true
+regex.workspace = true
+releasaurus-config = { path = "../config", version = "1.4.2" }
+releasaurus-forge = { path = "../forge", version = "1.4.2" }
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml_edit.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+chrono.workspace = true
+tokio.workspace = true
+
+[lints.rust]
+unnameable_types = "deny"

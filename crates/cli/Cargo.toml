@@ -33,6 +33,7 @@ secrecy.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 simplelog = "0.12.2"
+thiserror.workspace = true
 tokio.workspace = true
 url.workspace = true
 
