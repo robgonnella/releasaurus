@@ -40,6 +40,7 @@ impl Default for Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{collections::BTreeSet, fs, path::Path};
 
     /// Yields the contents of each ```toml fenced block in a markdown source.
     fn toml_blocks(source: &str) -> impl Iterator<Item = &str> {
@@ -68,6 +69,42 @@ mod tests {
         let named_parsers = versioning.named_parsers.unwrap();
 
         assert_eq!(named_parsers.len(), 2);
+    }
+
+    /// A workspace crate missing from `sub_packages` keeps its old version
+    /// on release, along with every requirement on it.
+    #[test]
+    fn releases_every_workspace_crate() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let raw = fs::read_to_string(root.join(DEFAULT_CONFIG_FILE)).unwrap();
+        let config: Config = toml::from_str(&raw).unwrap();
+
+        let released: BTreeSet<(String, String)> = config
+            .packages
+            .into_iter()
+            .flat_map(|p| p.sub_packages.unwrap_or_default())
+            .map(|s| (s.name, s.path))
+            .collect();
+
+        let members: BTreeSet<(String, String)> =
+            fs::read_dir(root.join("crates"))
+                .unwrap()
+                .map(|entry| entry.unwrap())
+                .filter(|entry| entry.path().join("Cargo.toml").exists())
+                .map(|entry| {
+                    let manifest =
+                        fs::read_to_string(entry.path().join("Cargo.toml"))
+                            .unwrap();
+                    let manifest: toml::Table =
+                        toml::from_str(&manifest).unwrap();
+                    let name = manifest["package"]["name"].as_str().unwrap();
+                    let dir = entry.file_name().into_string().unwrap();
+
+                    (name.to_string(), format!("crates/{dir}"))
+                })
+                .collect();
+
+        assert_eq!(released, members);
     }
 
     /// Every ```toml example in the book must parse as a real `Config`.
