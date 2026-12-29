@@ -17,9 +17,10 @@ use releasaurus_config::{
     versioning::VersioningConfig,
 };
 use releasaurus_forge::{
-    request::{Commit, ForgeCommitBuilder, PullRequest, Tag, TagVersion},
+    request::{Commit, PullRequest},
     traits::MockForge,
 };
+use releasaurus_types::{ForgeCommitBuilder, Tag, TagVersion};
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},

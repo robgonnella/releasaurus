@@ -16,7 +16,7 @@ use crate::{
     traits::{FileUpdater, ManifestTargets},
 };
 use releasaurus_config::release_type::ReleaseType;
-use releasaurus_forge::request::FileChange;
+use releasaurus_types::FileChange;
 use std::path::Path;
 
 /// Language-specific updater with static dispatch for optimal performance.

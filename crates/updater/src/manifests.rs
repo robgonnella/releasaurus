@@ -2,7 +2,7 @@ use regex::Regex;
 use releasaurus_config::{
     package::GENERIC_VERSION_REGEX, release_type::ReleaseType,
 };
-use releasaurus_forge::request::Tag;
+use releasaurus_types::Tag;
 use serde::{Serialize, ser::SerializeStruct};
 use std::path::PathBuf;
 

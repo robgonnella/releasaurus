@@ -1,5 +1,5 @@
 use crate::{manifests::ManifestFile, package::ManifestTarget, result::Result};
-use releasaurus_forge::request::FileChange;
+use releasaurus_types::FileChange;
 use std::path::Path;
 
 /// Common trait for updating version files in different language packages.

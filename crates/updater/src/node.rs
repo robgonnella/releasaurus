@@ -7,7 +7,7 @@ pub mod updater;
 pub mod yarn_lock;
 
 use crate::result::Result;
-use releasaurus_forge::request::TagVersion;
+use releasaurus_types::TagVersion;
 use serde::Serialize;
 use serde_json::{Serializer, Value, ser::PrettyFormatter};
 

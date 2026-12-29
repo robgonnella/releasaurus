@@ -21,7 +21,7 @@ use releasaurus_config::{
     repository::RewordedCommit,
     versioning::{Group, NAMED_PARSERS, Parser},
 };
-use releasaurus_forge::request::{ForgeCommit, Tag, TagVersion};
+use releasaurus_types::{ForgeCommit, Tag, TagVersion};
 use semver::Version as SemVer;
 
 /// Convenience constructor for test commits.

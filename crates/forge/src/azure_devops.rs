@@ -16,14 +16,12 @@ use crate::{
         AZURE_DEVOPS_CONFIG_DIR, DEFAULT_PAGE_SIZE, PENDING_LABEL, RepoUrl,
         TokenVar, USER_AGENT, resolve_token,
     },
-    link::LinkStyle,
     request::{
-        Commit, CreatePrRequest, CreateReleaseRequest, ForgeCommit,
-        ForgeCommitPR, GetFileContentRequest, GetPrRequest, PrLabelsRequest,
-        PrMetadataBlock, PullRequest, ReleaseByTagResponse,
-        ResolvedCreateCommitRequest, ResolvedCreateReleaseBranchRequest,
-        ResolvedFileChange, ResolvedFileChangeAction, Tag, TagResponse,
-        TagVersion, UpdatePrRequest,
+        Commit, CreatePrRequest, CreateReleaseRequest, GetFileContentRequest,
+        GetPrRequest, PrLabelsRequest, PrMetadataBlock, PullRequest,
+        ReleaseByTagResponse, ResolvedCreateCommitRequest,
+        ResolvedCreateReleaseBranchRequest, ResolvedFileChange,
+        ResolvedFileChangeAction, TagResponse, UpdatePrRequest,
     },
     result::{Error, Result},
     traits::Forge,
@@ -40,6 +38,9 @@ use releasaurus_config::{
         DEFAULT_COMMIT_SEARCH_DEPTH, DEFAULT_TAG_SEARCH_DEPTH, GitUserConfig,
     },
     versioning::VersionType,
+};
+use releasaurus_types::{
+    ForgeCommit, ForgeCommitPR, LinkStyle, Tag, TagVersion,
 };
 use reqwest::{
     Client, StatusCode,

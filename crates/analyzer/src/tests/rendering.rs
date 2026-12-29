@@ -13,7 +13,7 @@ use releasaurus_config::{
     changelog::DEFAULT_BODY,
     versioning::{Group, NAMED_PARSERS, Parser},
 };
-use releasaurus_forge::request::{ForgeCommit, ForgeCommitPR, Tag, TagVersion};
+use releasaurus_types::{ForgeCommit, ForgeCommitPR, Tag, TagVersion};
 use semver::Version as SemVer;
 
 /// The entry a commit renders as when no PR segment is appended.

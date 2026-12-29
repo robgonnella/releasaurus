@@ -1,9 +1,7 @@
 use crate::result::Result;
-use releasaurus_forge::{
-    manager::ForgeManager,
-    request::{ForgeCommit, ForgeCommitPR, Tag},
-};
+use releasaurus_forge::manager::ForgeManager;
 use releasaurus_resolver::{ResolvedConfig, ResolvedPackage};
+use releasaurus_types::{ForgeCommit, ForgeCommitPR, Tag};
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet},
@@ -391,12 +389,9 @@ mod tests {
         release_type::ReleaseType,
         versioning::VersioningConfig,
     };
-    use releasaurus_forge::{
-        manager::ForgeOptions,
-        request::{ForgeCommitBuilder, TagVersion},
-        traits::MockForge,
-    };
+    use releasaurus_forge::{manager::ForgeOptions, traits::MockForge};
     use releasaurus_resolver::ResolverBuilder;
+    use releasaurus_types::{ForgeCommitBuilder, TagVersion};
     use std::path::PathBuf;
     use url::Url;
 

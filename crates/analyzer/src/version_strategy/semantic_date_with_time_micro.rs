@@ -4,7 +4,7 @@ use crate::{
         context::Context, semantic_date::DateParts, traits::VersionStrategy,
     },
 };
-use releasaurus_forge::request::TagVersion;
+use releasaurus_types::TagVersion;
 use semver::{BuildMetadata, Version};
 
 #[derive(Default)]

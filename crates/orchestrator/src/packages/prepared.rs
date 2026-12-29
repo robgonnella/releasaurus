@@ -1,4 +1,4 @@
-use releasaurus_forge::request::{ForgeCommit, Tag};
+use releasaurus_types::{ForgeCommit, Tag};
 
 /// Package ready for analysis, with commits filtered to those
 /// relevant to this package since its last release tag.

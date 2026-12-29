@@ -1,6 +1,6 @@
 use regex::Regex;
 use releasaurus_config::release_type::ReleaseType;
-use releasaurus_forge::request::Tag;
+use releasaurus_types::Tag;
 use serde::Serialize;
 use std::path::PathBuf;
 

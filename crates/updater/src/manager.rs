@@ -5,12 +5,12 @@ use crate::{
     dispatch::Updater,
     generic::updater::GenericUpdater,
     manifests::{AdditionalManifestFile, ManifestFile},
-    result::Result,
+    result::{Error, Result},
 };
 use indexmap::IndexMap;
 use regex::Regex;
 use releasaurus_config::release_type::ReleaseType;
-use releasaurus_forge::{request::FileChange, traits::FileLoader};
+use releasaurus_types::{FileChange, FileLoader};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -306,7 +306,8 @@ impl UpdateManager {
                     Some(base_branch.into()),
                     path.to_string_lossy().to_string(),
                 )
-                .await?
+                .await
+                .map_err(|e| Error::LoadFile(Box::new(e)))?
             {
                 log::info!("Loaded manifest: {}", path.to_string_lossy());
                 Ok(Some(content))
@@ -343,7 +344,8 @@ mod tests {
     };
     use async_trait::async_trait;
     use releasaurus_config::package::GENERIC_VERSION_REGEX;
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
+    use std::convert::Infallible;
     use std::path::Path;
     use std::sync::Mutex;
 
@@ -377,13 +379,30 @@ mod tests {
 
     #[async_trait]
     impl FileLoader for StubLoader {
+        type Error = Infallible;
+
         async fn load_file(
             &self,
             _branch: Option<String>,
             path: String,
-        ) -> releasaurus_forge::result::Result<Option<String>> {
+        ) -> std::result::Result<Option<String>, Infallible> {
             self.loads.lock().unwrap().push(path.clone());
             Ok(self.files.get(&path).cloned())
+        }
+    }
+
+    struct FailingLoader;
+
+    #[async_trait]
+    impl FileLoader for FailingLoader {
+        type Error = std::fmt::Error;
+
+        async fn load_file(
+            &self,
+            _branch: Option<String>,
+            _path: String,
+        ) -> std::result::Result<Option<String>, Self::Error> {
+            Err(std::fmt::Error)
         }
     }
 
@@ -1000,5 +1019,21 @@ version = "1.0.0"
         assert!(
             content_of(&changes, "gradle/libs.versions.toml").contains("2.0.0")
         );
+    }
+
+    #[tokio::test]
+    async fn load_failure_keeps_the_loaders_error_type() {
+        let err = UpdateManager::get_file_changes_for_packages(
+            vec![rust_package("pkg", "1.0.0", "")],
+            &FailingLoader,
+            "main",
+        )
+        .await
+        .unwrap_err();
+
+        let Error::LoadFile(source) = err else {
+            panic!("expected a load error, got {err:?}");
+        };
+        assert!(source.is::<std::fmt::Error>());
     }
 }

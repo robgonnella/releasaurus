@@ -2331,7 +2331,7 @@ dependencies = [
  "next_version",
  "regex",
  "releasaurus-config",
- "releasaurus-forge",
+ "releasaurus-types",
  "semver",
  "serde",
  "serde_json",
@@ -2367,6 +2367,7 @@ dependencies = [
  "releasaurus-forge",
  "releasaurus-orchestrator",
  "releasaurus-resolver",
+ "releasaurus-types",
  "releasaurus-updater",
  "tokio",
  "url",
@@ -2390,6 +2391,7 @@ dependencies = [
  "octocrab",
  "regex",
  "releasaurus-config",
+ "releasaurus-types",
  "reqwest",
  "rustls",
  "secrecy",
@@ -2422,6 +2424,7 @@ dependencies = [
  "releasaurus-config",
  "releasaurus-forge",
  "releasaurus-resolver",
+ "releasaurus-types",
  "releasaurus-updater",
  "semver",
  "serde",
@@ -2445,11 +2448,25 @@ dependencies = [
  "regex",
  "releasaurus-analyzer",
  "releasaurus-config",
- "releasaurus-forge",
+ "releasaurus-types",
  "semver",
  "tera",
  "thiserror 2.0.27",
  "toml",
+ "url",
+]
+
+[[package]]
+name = "releasaurus-types"
+version = "1.4.2"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "derive_builder",
+ "releasaurus-config",
+ "semver",
+ "serde",
+ "thiserror 2.0.27",
  "url",
 ]
 
@@ -2465,7 +2482,7 @@ dependencies = [
  "quick-xml",
  "regex",
  "releasaurus-config",
- "releasaurus-forge",
+ "releasaurus-types",
  "semver",
  "serde",
  "serde_json",

@@ -75,8 +75,6 @@ impl std::fmt::Display for RepoUrl {
 
 /// Default page size for paginated commit queries
 pub const DEFAULT_PAGE_SIZE: u8 = 50;
-/// Default branch name prefix for release PRs.
-pub const DEFAULT_PR_BRANCH_PREFIX: &str = "releasaurus-release";
 /// Default color for releasaurus labels in hex format.
 pub const DEFAULT_LABEL_COLOR: &str = "a47dab";
 /// Label applied to release PRs after tagging is complete.

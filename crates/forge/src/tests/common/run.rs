@@ -4,12 +4,13 @@ use crate::{
     manager::ForgeManager,
     request::{
         CreateCommitRequest, CreatePrRequest, CreateReleaseBranchRequest,
-        CreateReleaseRequest, FileChange, FileUpdateType,
-        GetFileContentRequest, GetPrRequest, PrLabelsRequest, TagVersion,
+        CreateReleaseRequest, GetFileContentRequest, GetPrRequest,
+        PrLabelsRequest,
     },
     tests::common::traits::ForgeTestHelper,
 };
 use releasaurus_config::versioning::VersionType;
+use releasaurus_types::{FileChange, FileUpdateType, TagVersion};
 use tokio::time::{Duration, sleep};
 use url::Url;
 

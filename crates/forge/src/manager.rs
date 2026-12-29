@@ -1,19 +1,21 @@
 //! Manager that wraps forge implementations
 use crate::{
-    link::LinkStyle,
     request::{
         Commit, CreateCommitRequest, CreatePrRequest,
-        CreateReleaseBranchRequest, CreateReleaseRequest, FileUpdateType,
-        ForgeCommit, ForgeCommitPR, GetFileContentRequest, GetPrRequest,
-        PrLabelsRequest, PrMetadataBlock, PullRequest, ReleaseByTagResponse,
-        ResolvedCreateCommitRequest, ResolvedCreateReleaseBranchRequest,
-        ResolvedFileChange, ResolvedFileChangeAction, Tag, UpdatePrRequest,
+        CreateReleaseBranchRequest, CreateReleaseRequest,
+        GetFileContentRequest, GetPrRequest, PrLabelsRequest, PrMetadataBlock,
+        PullRequest, ReleaseByTagResponse, ResolvedCreateCommitRequest,
+        ResolvedCreateReleaseBranchRequest, ResolvedFileChange,
+        ResolvedFileChangeAction, UpdatePrRequest,
     },
     result::Result,
-    traits::{FileChangesRequest, FileLoader, Forge},
+    traits::{FileChangesRequest, Forge},
 };
 use async_trait::async_trait;
 use releasaurus_config::versioning::VersionType;
+use releasaurus_types::{
+    FileLoader, FileUpdateType, ForgeCommit, ForgeCommitPR, LinkStyle, Tag,
+};
 use std::sync::OnceLock;
 use url::Url;
 
@@ -576,6 +578,8 @@ fn summarize_file_changes(changes: &[ResolvedFileChange]) -> String {
 
 #[async_trait]
 impl FileLoader for ForgeManager {
+    type Error = crate::Error;
+
     async fn load_file(
         &self,
         branch: Option<String>,
@@ -588,10 +592,8 @@ impl FileLoader for ForgeManager {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        request::{FileChange, TagVersion},
-        traits::MockForge,
-    };
+    use crate::traits::MockForge;
+    use releasaurus_types::{FileChange, TagVersion};
 
     use super::*;
 

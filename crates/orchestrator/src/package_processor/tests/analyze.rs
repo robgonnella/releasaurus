@@ -7,10 +7,8 @@
 
 use super::common::*;
 use crate::packages::prepared::PreparedPackage;
-use releasaurus_forge::{
-    request::{ForgeCommitBuilder, Tag, TagVersion},
-    traits::MockForge,
-};
+use releasaurus_forge::traits::MockForge;
+use releasaurus_types::{ForgeCommitBuilder, Tag, TagVersion};
 use semver::Version;
 
 #[test]

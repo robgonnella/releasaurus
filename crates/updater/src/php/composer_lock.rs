@@ -1,5 +1,5 @@
 use crate::{manifests::ManifestFile, result::Result};
-use releasaurus_forge::request::{FileChange, FileUpdateType};
+use releasaurus_types::{FileChange, FileUpdateType};
 use serde_json::json;
 use std::collections::BTreeMap;
 
@@ -115,7 +115,7 @@ mod tests {
     use super::*;
     use crate::manifests::ManifestPackage;
     use releasaurus_config::release_type::ReleaseType;
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
     use semver::Version;
     use std::path::PathBuf;
 

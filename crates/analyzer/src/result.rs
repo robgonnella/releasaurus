@@ -5,8 +5,8 @@ use thiserror::Error as ThisError;
 /// Main error type for Releasaurus operations.
 #[derive(ThisError, Debug)]
 pub enum Error {
-    #[error("forge error: {0}")]
-    ForgeError(#[from] releasaurus_forge::Error),
+    #[error(transparent)]
+    TypesError(#[from] releasaurus_types::Error),
 
     #[error("regex error: {0}")]
     RegexError(#[from] regex::Error),

@@ -2,7 +2,7 @@ use crate::{
     result::Result,
     version_strategy::{context::Context, traits::VersionStrategy},
 };
-use releasaurus_forge::request::TagVersion;
+use releasaurus_types::TagVersion;
 
 /// Ignores commits; the version is the current UTC time. The current tag is
 /// consulted only to continue a [`COUNTER_SUFFIX`] counter on the same date.
@@ -48,7 +48,7 @@ mod tests {
     use crate::{config::AnalyzerConfig, tests::on_stable_date};
     use chrono::{Duration, Utc};
     use releasaurus_config::versioning::VersionType;
-    use releasaurus_forge::request::Tag;
+    use releasaurus_types::Tag;
 
     const FMT: &str = "%Y.%m.%d.%i";
 

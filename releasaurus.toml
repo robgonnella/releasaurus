@@ -31,5 +31,6 @@ sub_packages = [
   { name = "releasaurus-forge", path = "crates/forge", release_type = "rust" },
   { name = "releasaurus-orchestrator", path = "crates/orchestrator", release_type = "rust" },
   { name = "releasaurus-resolver", path = "crates/resolver", release_type = "rust" },
+  { name = "releasaurus-types", path = "crates/types", release_type = "rust" },
   { name = "releasaurus-updater", path = "crates/updater", release_type = "rust" }
 ]

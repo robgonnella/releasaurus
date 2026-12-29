@@ -17,11 +17,10 @@ use releasaurus_config::{
     versioning::VersioningConfig,
 };
 use releasaurus_forge::{
-    request::{
-        Commit, GetPrRequest, PullRequest, Tag, TagResponse, TagVersion,
-    },
+    request::{Commit, GetPrRequest, PullRequest, TagResponse},
     traits::MockForge,
 };
+use releasaurus_types::{Tag, TagVersion};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},

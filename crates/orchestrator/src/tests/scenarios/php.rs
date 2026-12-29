@@ -7,7 +7,7 @@ use super::common::*;
 
 /// The `content-hash` a lock carries after a release.
 fn content_hash(
-    changes: &[releasaurus_forge::request::FileChange],
+    changes: &[releasaurus_types::FileChange],
     path: &str,
 ) -> String {
     let doc: serde_json::Value =

@@ -5,8 +5,10 @@ use thiserror::Error as ThisError;
 /// Main error type for Releasaurus operations.
 #[derive(ThisError, Debug)]
 pub enum Error {
-    #[error("forge error: {0}")]
-    ForgeError(#[from] releasaurus_forge::Error),
+    /// The [`FileLoader`][releasaurus_types::FileLoader] failed to read a
+    /// manifest. Downcast to its error type for the specific cause.
+    #[error(transparent)]
+    LoadFile(Box<dyn std::error::Error + Send + Sync>),
 
     #[error("JSON parse error: {0}")]
     JsonParseError(#[from] serde_json::Error),

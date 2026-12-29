@@ -7,10 +7,8 @@
 
 use super::common::*;
 use releasaurus_config::package::PackageConfigBuilder;
-use releasaurus_forge::{
-    request::{ForgeCommitBuilder, ReleaseByTagResponse, Tag},
-    traits::MockForge,
-};
+use releasaurus_forge::{request::ReleaseByTagResponse, traits::MockForge};
+use releasaurus_types::{ForgeCommitBuilder, Tag};
 
 #[tokio::test]
 async fn get_current_releases_retrieves_release_data() {

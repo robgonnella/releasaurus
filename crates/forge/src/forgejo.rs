@@ -8,11 +8,10 @@ use crate::{
     },
     gitea::Gitea,
     request::{
-        Commit, CreatePrRequest, CreateReleaseRequest, ForgeCommit,
-        ForgeCommitPR, GetFileContentRequest, GetPrRequest, PrLabelsRequest,
-        PullRequest, ReleaseByTagResponse, ResolvedCreateCommitRequest,
-        ResolvedCreateReleaseBranchRequest, ResolvedFileChangeAction, Tag,
-        TagResponse, UpdatePrRequest,
+        Commit, CreatePrRequest, CreateReleaseRequest, GetFileContentRequest,
+        GetPrRequest, PrLabelsRequest, PullRequest, ReleaseByTagResponse,
+        ResolvedCreateCommitRequest, ResolvedCreateReleaseBranchRequest,
+        ResolvedFileChangeAction, TagResponse, UpdatePrRequest,
     },
     result::Result,
     traits::Forge,
@@ -20,6 +19,7 @@ use crate::{
 use async_trait::async_trait;
 use base64::{Engine, prelude::BASE64_STANDARD};
 use releasaurus_config::{repository::GitUserConfig, versioning::VersionType};
+use releasaurus_types::{ForgeCommit, ForgeCommitPR, Tag};
 use reqwest::{
     Client,
     header::{HeaderMap, HeaderValue},

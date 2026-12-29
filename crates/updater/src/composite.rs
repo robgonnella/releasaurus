@@ -1,5 +1,5 @@
 use crate::{manifests::ManifestFile, result::Result, traits::FileUpdater};
-use releasaurus_forge::request::FileChange;
+use releasaurus_types::FileChange;
 
 pub struct CompositeUpdater {
     updaters: Vec<Box<dyn FileUpdater>>,

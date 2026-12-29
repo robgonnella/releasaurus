@@ -1,5 +1,5 @@
 use crate::{manifests::ManifestFile, result::Result, traits::FileUpdater};
-use releasaurus_forge::request::{FileChange, FileUpdateType};
+use releasaurus_types::{FileChange, FileUpdateType};
 use toml_edit::{DocumentMut, TableLike, value};
 
 /// Dependency tables a package declares its own requirements in.
@@ -180,7 +180,7 @@ mod tests {
     use super::*;
     use crate::manifests::{ManifestFile, ManifestPackage};
     use releasaurus_config::release_type::ReleaseType;
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
     use std::path::Path;
 
     #[test]

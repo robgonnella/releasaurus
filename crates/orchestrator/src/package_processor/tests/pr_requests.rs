@@ -15,12 +15,10 @@ use releasaurus_config::{
     Config, package::PackageConfigBuilder, repository::RepositoryConfig,
 };
 use releasaurus_forge::{
-    request::{
-        Commit, PullRequest, ResolvedCreateReleaseBranchRequest, Tag,
-        TagVersion,
-    },
+    request::{Commit, PullRequest, ResolvedCreateReleaseBranchRequest},
     traits::MockForge,
 };
+use releasaurus_types::{Tag, TagVersion};
 use semver::Version;
 
 #[tokio::test]

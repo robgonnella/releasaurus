@@ -7,7 +7,7 @@ use crate::{
     traits::FileUpdater,
 };
 use releasaurus_config::release_type::ReleaseType;
-use releasaurus_forge::request::FileChange;
+use releasaurus_types::FileChange;
 
 /// Updates Cargo.toml and Cargo.lock files for Rust packages, handling
 /// workspace dependencies and version synchronization.
@@ -49,7 +49,7 @@ mod tests {
         manifests::{ManifestFile, ManifestPackage},
         result::Error,
     };
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
     use std::path::Path;
 
     #[test]

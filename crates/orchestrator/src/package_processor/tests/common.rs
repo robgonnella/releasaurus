@@ -11,13 +11,11 @@ use releasaurus_config::{
 };
 use releasaurus_forge::{
     manager::{ForgeManager, ForgeOptions},
-    request::{
-        Commit, PrMetadataBlock, ResolvedCreateReleaseBranchRequest, Tag,
-        TagVersion,
-    },
+    request::{Commit, PrMetadataBlock, ResolvedCreateReleaseBranchRequest},
     traits::MockForge,
 };
 use releasaurus_resolver::Resolver;
+use releasaurus_types::{Tag, TagVersion};
 use semver::Version;
 use std::{
     rc::Rc,

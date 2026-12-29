@@ -93,12 +93,12 @@ use url::Url;
 # use releasaurus_core::{
 #     config::{repository::GitUserConfig, versioning::VersionType},
 #     forge::request::{
-#         Commit, CreatePrRequest, CreateReleaseRequest, ForgeCommit,
-#         ForgeCommitPR, GetPrRequest, PrLabelsRequest, PullRequest,
-#         ReleaseByTagResponse, ResolvedCreateCommitRequest,
-#         ResolvedCreateReleaseBranchRequest, Tag, TagResponse,
-#         UpdatePrRequest,
+#         Commit, CreatePrRequest, CreateReleaseRequest, GetPrRequest,
+#         PrLabelsRequest, PullRequest, ReleaseByTagResponse,
+#         ResolvedCreateCommitRequest, ResolvedCreateReleaseBranchRequest,
+#         TagResponse, UpdatePrRequest,
 #     },
+#     types::{ForgeCommit, ForgeCommitPR, Tag},
 # };
 
 pub struct MyForge { /* ... */ }

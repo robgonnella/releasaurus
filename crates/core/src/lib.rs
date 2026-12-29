@@ -104,6 +104,8 @@
 //! - [`config`] — TOML configuration types and deserialization;
 //!   [`config::overrides`] holds the runtime override types callers
 //!   supply from CLI flags
+//! - [`types`] — tags, commits, file changes, and links shared by the
+//!   modules below
 //! - [`forge`] — [`Forge`][forge::traits::Forge] trait and platform
 //!   implementations; [`forge::config_loader`] reads `releasaurus.toml`
 //!   from the repository before the manager is built
@@ -125,6 +127,7 @@ pub use releasaurus_config as config;
 pub use releasaurus_forge as forge;
 pub use releasaurus_orchestrator as orchestrator;
 pub use releasaurus_resolver as resolver;
+pub use releasaurus_types as types;
 pub use releasaurus_updater as updater;
 
 /// Compiles the Rust examples in the book's library API page.
