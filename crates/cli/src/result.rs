@@ -1,10 +1,11 @@
-//! Custom cli error types with improved type safety and error handling
+//! Error type for the command line interface.
 
 use releasaurus_core::{forge, orchestrator, resolver};
 use thiserror::Error as ThisError;
 
-/// Main error type for Releasaurus operations.
+/// Errors from parsing arguments and running commands.
 #[derive(ThisError, Debug)]
+#[non_exhaustive]
 pub enum Error {
     #[error("Invalid configuration: {0}")]
     InvalidConfig(String),
@@ -12,13 +13,13 @@ pub enum Error {
     #[error("Invalid arguments: {0}")]
     InvalidArgs(String),
 
-    #[error("forge error: {0}")]
+    #[error(transparent)]
     Forge(#[from] forge::Error),
 
-    #[error("resolver error: {0}")]
+    #[error(transparent)]
     Resolver(#[from] resolver::Error),
 
-    #[error("orchestrator error: {0}")]
+    #[error(transparent)]
     Orchestrator(#[from] orchestrator::Error),
 
     #[error("JSON parse error: {0}")]
@@ -42,3 +43,29 @@ impl From<std::io::Error> for Error {
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use releasaurus_core::updater;
+
+    /// Every link in the source chain is printed as its own line, so a
+    /// wrapper that adds a link repeats its cause.
+    #[test]
+    fn wrapped_errors_are_reported_once() {
+        let api_error = || forge::Error::api("boom");
+
+        let errors: [orchestrator::Error; 3] = [
+            api_error().into(),
+            updater::Error::LoadFile(Box::new(api_error())).into(),
+            resolver::Error::invalid_config("boom").into(),
+        ];
+
+        for err in errors.map(Error::from) {
+            let first: &dyn std::error::Error = &err;
+            let links =
+                std::iter::successors(Some(first), |e| e.source()).count();
+            assert_eq!(links, 1, "{err:?}");
+        }
+    }
+}

@@ -11,11 +11,11 @@ pub mod package;
 pub mod prerelease;
 pub mod release_type;
 pub mod repository;
-pub mod result;
+mod result;
 mod toml;
 pub mod versioning;
 
-pub use result::Error;
+pub use result::{Error, Result};
 pub use toml::{
     Config, ConfigBuilder, ConfigBuilderError, DEFAULT_CONFIG_FILE,
 };

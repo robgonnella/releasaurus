@@ -22,7 +22,7 @@ use crate::{
 };
 use releasaurus_types::{ForgeCommit, Tag};
 
-pub use result::Error;
+pub use result::{Error, Result};
 
 /// Analyzes commits using conventional commit patterns to determine version
 /// bumps and generate changelogs.
@@ -34,7 +34,7 @@ pub struct Analyzer<'a> {
 impl<'a> Analyzer<'a> {
     /// Create analyzer with changelog template configuration and tag prefix
     /// settings.
-    pub fn new(config: &'a config::AnalyzerConfig) -> result::Result<Self> {
+    pub fn new(config: &'a config::AnalyzerConfig) -> Result<Self> {
         Ok(Self {
             config,
             group_parser: GroupParser::new(
@@ -50,7 +50,7 @@ impl<'a> Analyzer<'a> {
         &self,
         commits: Vec<ForgeCommit>,
         current_tag: Option<Tag>,
-    ) -> result::Result<Option<Release>> {
+    ) -> Result<Option<Release>> {
         let mut release = self.process_commits(commits)?;
 
         // calculate next release
@@ -68,7 +68,7 @@ impl<'a> Analyzer<'a> {
         &self,
         release: &mut Release,
         current_tag: Option<&Tag>,
-    ) -> result::Result<bool> {
+    ) -> Result<bool> {
         if release.commits.is_empty() {
             return Ok(false);
         }
@@ -166,7 +166,7 @@ impl<'a> Analyzer<'a> {
     fn process_commits(
         &self,
         commits: Vec<ForgeCommit>,
-    ) -> result::Result<release::Release> {
+    ) -> Result<release::Release> {
         // fill out and append to list of releases as we process commits
         // include_* flags gate the optional segments of the body template
         let mut release = release::Release {

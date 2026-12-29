@@ -1,12 +1,12 @@
-//! Custom resolver error types with improved type safety and error handling
+//! Error type for resolving configuration.
 
-// use releasaurus_config::result::Error as ConfigError;
 use thiserror::Error as ThisError;
 
-/// Main error type for Releasaurus operations.
+/// Errors from resolving configuration.
 #[derive(ThisError, Debug)]
+#[non_exhaustive]
 pub enum Error {
-    #[error("invalid config: {0}")]
+    #[error("Invalid configuration: {0}")]
     InvalidConfig(String),
 
     #[error("regex error: {0}")]
@@ -19,5 +19,5 @@ impl Error {
     }
 }
 
-/// Result type alias using analyzer::Error
+/// Result type alias using resolver::Error
 pub type Result<T> = std::result::Result<T, Error>;

@@ -1,9 +1,10 @@
-//! Custom analyzer error types with improved type safety and error handling
+//! Error type for commit analysis and changelog generation.
 
 use thiserror::Error as ThisError;
 
-/// Main error type for Releasaurus operations.
+/// Errors from commit analysis and changelog generation.
 #[derive(ThisError, Debug)]
+#[non_exhaustive]
 pub enum Error {
     #[error(transparent)]
     TypesError(#[from] releasaurus_types::Error),

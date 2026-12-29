@@ -1,9 +1,10 @@
-//! Custom updater error types with improved type safety and error handling
+//! Error type for updating manifest files.
 
 use thiserror::Error as ThisError;
 
-/// Main error type for Releasaurus operations.
+/// Errors from updating manifest files.
 #[derive(ThisError, Debug)]
+#[non_exhaustive]
 pub enum Error {
     /// The [`FileLoader`][releasaurus_types::FileLoader] failed to read a
     /// manifest. Downcast to its error type for the specific cause.

@@ -17,7 +17,7 @@ pub mod node;
 pub mod package;
 pub mod php;
 pub mod python;
-pub mod result;
+mod result;
 pub mod ruby;
 pub mod rust;
 pub mod traits;

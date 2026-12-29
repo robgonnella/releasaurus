@@ -1,29 +1,30 @@
-//! Custom analyzer error types with improved type safety and error handling
+//! Error type for running the release pipeline.
 
 use thiserror::Error as ThisError;
 
-/// Main error type for Releasaurus operations.
+/// Errors from running the release pipeline.
 #[derive(ThisError, Debug)]
+#[non_exhaustive]
 pub enum Error {
-    #[error("invalid config: {0}")]
+    #[error("Invalid configuration: {0}")]
     InvalidConfig(String),
 
-    #[error("invalid args: {0}")]
+    #[error("Invalid arguments: {0}")]
     InvalidArgs(String),
 
     #[error("JSON parse error: {0}")]
     JsonParseError(#[from] serde_json::Error),
 
-    #[error("resolver error: {0}")]
+    #[error(transparent)]
     ResolverError(#[from] releasaurus_resolver::Error),
 
-    #[error("forge error: {0}")]
+    #[error(transparent)]
     ForgeError(#[from] releasaurus_forge::Error),
 
-    #[error("updater error: {0}")]
+    #[error(transparent)]
     UpdaterError(#[from] releasaurus_updater::Error),
 
-    #[error("analyzer error: {0}")]
+    #[error(transparent)]
     AnalyzerError(#[from] releasaurus_analyzer::Error),
 
     #[error("tera error: {0}")]

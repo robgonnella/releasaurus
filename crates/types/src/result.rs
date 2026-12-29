@@ -4,6 +4,7 @@ use thiserror::Error as ThisError;
 
 /// Errors from parsing versions and building links.
 #[derive(ThisError, Debug)]
+#[non_exhaustive]
 pub enum Error {
     #[error(transparent)]
     ConfigError(#[from] releasaurus_config::Error),

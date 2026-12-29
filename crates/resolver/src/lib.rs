@@ -24,7 +24,7 @@ pub use crate::packages::{
 };
 pub use resolvers::commit_modifiers::validate_sha;
 
-pub use result::Error;
+pub use result::{Error, Result};
 
 /// Branch name prefix for release PRs.
 const PR_BRANCH_PREFIX: &str = "releasaurus-release";
@@ -81,7 +81,7 @@ pub struct Resolver {
 }
 
 impl ResolverBuilder {
-    pub fn build(&self) -> result::Result<Resolver> {
+    pub fn build(&self) -> Result<Resolver> {
         self._build().map_err(|e| {
             Error::invalid_config(format!("Failed to build resolver: {}", e))
         })
@@ -96,7 +96,7 @@ impl Resolver {
     pub fn resolve(
         &self,
         packages: Vec<PackageConfig>,
-    ) -> result::Result<Rc<ResolvedConfig>> {
+    ) -> Result<Rc<ResolvedConfig>> {
         let base_branch = resolve_base_branch(
             &self.toml_config.repository,
             &self.global_overrides,
