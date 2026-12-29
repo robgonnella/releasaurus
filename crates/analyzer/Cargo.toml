@@ -1,0 +1,32 @@
+[package]
+name = "releasaurus-analyzer"
+version = "1.4.2"
+edition.workspace = true
+rust-version = "1.94.1"
+description.workspace = true
+readme = "README.md"
+homepage.workspace = true
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+chrono.workspace = true
+derive_builder.workspace = true
+git-conventional.workspace = true
+indexmap.workspace = true
+log.workspace = true
+next_version.workspace = true
+regex.workspace = true
+releasaurus-config = { path = "../config", version = "1.4.2" }
+releasaurus-forge = { path = "../forge", version = "1.4.2" }
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tera.workspace = true
+thiserror.workspace = true
+url.workspace = true
+
+[lints.rust]
+unnameable_types = "deny"

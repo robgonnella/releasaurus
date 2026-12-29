@@ -1,9 +1,8 @@
 //! Shows information about prior and upcoming releases
-use releasaurus_core::{orchestrator::Orchestrator, result::Result};
+use crate::{cli::GetCommand, result::Result};
+use releasaurus_core::orchestrator::Orchestrator;
 use std::path::Path;
 use tokio::fs;
-
-use crate::cli::GetCommand;
 
 /// Get projected next release info as JSON, optionally filtered by package name
 pub async fn execute(

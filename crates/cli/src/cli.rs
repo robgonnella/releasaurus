@@ -1,5 +1,6 @@
 //! CLI top-level definition for release automation workflow.
 
+use crate::result::{Error, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use percent_encoding::percent_decode_str;
 use releasaurus_core::{
@@ -21,7 +22,6 @@ use releasaurus_core::{
         traits::Forge,
     },
     resolver::validate_sha,
-    result::{ReleasaurusError, Result},
 };
 use secrecy::SecretString;
 use serde::Deserialize;
@@ -190,11 +190,11 @@ impl ForgeArgs {
 
             Ok(forge)
         } else if self.repo.is_none() {
-            Err(ReleasaurusError::InvalidArgs(
+            Err(Error::InvalidArgs(
                 "--repo is required (or set RELEASAURUS_REPO)".into(),
             ))
         } else {
-            Err(ReleasaurusError::InvalidArgs(
+            Err(Error::InvalidArgs(
                 "could not infer --forge from repo URL; \
                  pass --forge explicitly (or set RELEASAURUS_FORGE)."
                     .into(),
@@ -243,7 +243,7 @@ fn infer_forge_from_url(url: &str) -> Option<ForgeType> {
 
 fn git_url_to_repo_url(url: &str) -> Result<RepoUrl> {
     let git_url = Url::parse(url).map_err(|e| {
-        ReleasaurusError::InvalidArgs(format!(
+        Error::InvalidArgs(format!(
             "failed to parse repo url as git url: {}",
             e
         ))
@@ -252,14 +252,14 @@ fn git_url_to_repo_url(url: &str) -> Result<RepoUrl> {
     let scheme = match git_url.scheme() {
         "https" => Ok(Scheme::Https),
         "http" => Ok(Scheme::Http),
-        _ => Err(ReleasaurusError::InvalidArgs(
+        _ => Err(Error::InvalidArgs(
             "only https and http schemes are supported for repo urls".into(),
         )),
     }?;
 
     let host = git_url
         .host()
-        .ok_or(ReleasaurusError::InvalidArgs(
+        .ok_or(Error::InvalidArgs(
             "failed to parse host from repo url".into(),
         ))?
         .to_string();
@@ -270,13 +270,13 @@ fn git_url_to_repo_url(url: &str) -> Result<RepoUrl> {
 
     let name = path_buf
         .file_name()
-        .ok_or(ReleasaurusError::InvalidArgs(
+        .ok_or(Error::InvalidArgs(
             "failed to parse repo name from repo url".into(),
         ))?
         .to_string_lossy()
         .to_string();
 
-    let owner = path_buf.parent().ok_or(ReleasaurusError::InvalidArgs(
+    let owner = path_buf.parent().ok_or(Error::InvalidArgs(
         "failed to parse owner from repo url".into(),
     ))?;
     let owner = owner
@@ -286,7 +286,7 @@ fn git_url_to_repo_url(url: &str) -> Result<RepoUrl> {
         .to_string();
 
     if owner.is_empty() {
-        return Err(ReleasaurusError::InvalidArgs(
+        return Err(Error::InvalidArgs(
             "failed to parse owner from repo url".into(),
         ));
     }
@@ -299,9 +299,7 @@ fn git_url_to_repo_url(url: &str) -> Result<RepoUrl> {
         .map(|password| percent_decode_str(password).decode_utf8())
         .transpose()
         .map_err(|_| {
-            ReleasaurusError::InvalidArgs(
-                "token in repo url is not valid utf-8".into(),
-            )
+            Error::InvalidArgs("token in repo url is not valid utf-8".into())
         })?
         .map(|token| SecretString::from(token.into_owned()));
 
@@ -457,7 +455,7 @@ impl From<CliCommitModifiers> for CommitModifiers {
 
 fn parse_prerelease_strategy(s: &str) -> Result<PrereleaseStrategy> {
     s.parse::<PrereleaseStrategy>().map_err(|_| {
-        ReleasaurusError::invalid_config(format!(
+        Error::invalid_config(format!(
             "Invalid prerelease strategy: '{}'. \
              Valid values: versioned, static",
             s
@@ -468,7 +466,7 @@ fn parse_prerelease_strategy(s: &str) -> Result<PrereleaseStrategy> {
 fn parse_package_override(s: &str) -> Result<PackagePathOverride> {
     let parts: Vec<&str> = s.splitn(2, '=').collect();
     if parts.len() != 2 {
-        return Err(ReleasaurusError::invalid_config(format!(
+        return Err(Error::invalid_config(format!(
             "Invalid format: '{}'. Expected package_name.path=value",
             s
         )));
@@ -479,7 +477,7 @@ fn parse_package_override(s: &str) -> Result<PackagePathOverride> {
     let key_parts: Vec<&str> = key.split('.').collect();
 
     if key_parts.len() < 2 {
-        return Err(ReleasaurusError::invalid_config(format!(
+        return Err(Error::invalid_config(format!(
             "Invalid key: '{}'. Expected package_name.path",
             key
         )));
@@ -496,7 +494,7 @@ fn parse_package_override(s: &str) -> Result<PackagePathOverride> {
 fn parse_reworded_commit(s: &str) -> Result<RewordedCommit> {
     let parts: Vec<&str> = s.splitn(2, '=').collect();
     if parts.len() != 2 {
-        return Err(ReleasaurusError::invalid_config(format!(
+        return Err(Error::invalid_config(format!(
             "Invalid --reword format: '{}'. Expected \
              'commit_sha=new_message'. Example: \
              --reword 'abc123de=fix: corrected message'",
@@ -695,7 +693,7 @@ impl Cli {
 
                     let mut overrides: CliPackageOverrides =
                         serde_json::from_value(value).map_err(|err| {
-                            ReleasaurusError::invalid_config(format!(
+                            Error::invalid_config(format!(
                                 "Invalid --set-package override \
                                  '{}.{}': {}",
                                 path_override.package_name,
@@ -771,6 +769,7 @@ impl Cli {
 
 #[cfg(test)]
 mod tests {
+    use releasaurus_core::resolver;
     use secrecy::ExposeSecret;
 
     use super::*;
@@ -796,7 +795,7 @@ mod tests {
                 unreachable!("missing forge type should have resulted in error")
             }
             Err(err) => {
-                assert!(matches!(err, ReleasaurusError::InvalidArgs(_)))
+                assert!(matches!(err, Error::InvalidArgs(_)))
             }
         }
     }
@@ -925,7 +924,7 @@ mod tests {
         match result {
             Ok(_) => unreachable!("stale override path should have errored"),
             Err(err) => {
-                assert!(matches!(err, ReleasaurusError::InvalidConfig(_)))
+                assert!(matches!(err, Error::InvalidConfig(_)))
             }
         }
     }
@@ -1000,7 +999,7 @@ mod tests {
         match result {
             Ok(_) => unreachable!("missing '=' should have errored"),
             Err(err) => {
-                assert!(matches!(err, ReleasaurusError::InvalidConfig(_)))
+                assert!(matches!(err, Error::InvalidConfig(_)))
             }
         }
     }
@@ -1012,7 +1011,7 @@ mod tests {
         match result {
             Ok(_) => unreachable!("missing package name should have errored"),
             Err(err) => {
-                assert!(matches!(err, ReleasaurusError::InvalidConfig(_)))
+                assert!(matches!(err, Error::InvalidConfig(_)))
             }
         }
     }
@@ -1141,7 +1140,7 @@ mod tests {
         let result =
             git_url_to_repo_url("https://user:%FF@git.example.com/owner/repo");
 
-        assert!(matches!(result, Err(ReleasaurusError::InvalidArgs(_))));
+        assert!(matches!(result, Err(Error::InvalidArgs(_))));
     }
 
     #[test]
@@ -1151,7 +1150,7 @@ mod tests {
         match result {
             Ok(_) => unreachable!("single segment path should have errored"),
             Err(err) => {
-                assert!(matches!(err, ReleasaurusError::InvalidArgs(_)))
+                assert!(matches!(err, Error::InvalidArgs(_)))
             }
         }
     }
@@ -1183,7 +1182,7 @@ mod tests {
                 unreachable!("missing repo should have resulted in error")
             }
             Err(err) => {
-                assert!(matches!(err, ReleasaurusError::InvalidArgs(_)))
+                assert!(matches!(err, Error::InvalidArgs(_)))
             }
         }
     }
@@ -1255,7 +1254,7 @@ mod tests {
         assert!(result.is_err());
         assert!(matches!(
             result.unwrap_err(),
-            ReleasaurusError::InvalidConfig(_)
+            resolver::Error::InvalidConfig(_)
         ));
     }
 
@@ -1265,7 +1264,7 @@ mod tests {
         assert!(result.is_err());
         assert!(matches!(
             result.unwrap_err(),
-            ReleasaurusError::InvalidConfig(_)
+            resolver::Error::InvalidConfig(_)
         ));
     }
 
@@ -1275,7 +1274,7 @@ mod tests {
         assert!(result.is_err());
         assert!(matches!(
             result.unwrap_err(),
-            ReleasaurusError::InvalidConfig(_)
+            resolver::Error::InvalidConfig(_)
         ));
     }
 
@@ -1300,21 +1299,16 @@ mod tests {
     #[test]
     fn parse_reworded_commit_fails_with_invalid_sha() {
         let result = parse_reworded_commit("abc=fix: new message");
+        println!("result: {:#?}", result);
         assert!(result.is_err());
-        assert!(matches!(
-            result.unwrap_err(),
-            ReleasaurusError::InvalidConfig(_)
-        ));
+        assert!(matches!(result.unwrap_err(), Error::Resolver(_)));
     }
 
     #[test]
     fn parse_reworded_commit_fails_with_missing_equals() {
         let result = parse_reworded_commit("abc123dfix: new message");
         assert!(result.is_err());
-        assert!(matches!(
-            result.unwrap_err(),
-            ReleasaurusError::InvalidConfig(_)
-        ));
+        assert!(matches!(result.unwrap_err(), Error::InvalidConfig(_)));
     }
 
     #[test]

@@ -1,0 +1,30 @@
+[package]
+name = "releasaurus-resolver"
+version = "1.4.2"
+edition.workspace = true
+description.workspace = true
+homepage.workspace = true
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+chrono.workspace = true
+derive_builder.workspace = true
+indexmap.workspace = true
+log.workspace = true
+regex.workspace = true
+releasaurus-analyzer = { path = "../analyzer", version = "1.4.2" }
+releasaurus-config = { path = "../config", version = "1.4.2" }
+releasaurus-forge = { path = "../forge", version = "1.4.2" }
+semver.workspace = true
+tera.workspace = true
+thiserror.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+toml.workspace = true
+
+[lints.rust]
+unnameable_types = "deny"

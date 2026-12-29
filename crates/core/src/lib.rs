@@ -4,6 +4,9 @@
 //! crate to embed the full release pipeline in your own Rust tooling
 //! without taking a dependency on the CLI binary.
 //!
+//! It contains no code of its own: each module below re-exports one of
+//! the library crates that make up the pipeline.
+//!
 //! ## Architecture
 //!
 //! ```text
@@ -17,21 +20,22 @@
 //! ## Quick start
 //!
 //! ```rust,no_run
-//! use std::{collections::HashMap, rc::Rc};
+//! use std::{collections::HashMap, error::Error, rc::Rc};
 //! use releasaurus_core::{
 //!     config::overrides::{CommitModifiers, GlobalOverrides},
 //!     forge::{
+//!         config::{RepoUrl, Scheme},
 //!         config_loader::load_config,
 //!         github::Github,
 //!         manager::{ForgeManager, ForgeOptions},
-//!         config::{RepoUrl, Scheme},
+//!         traits::Forge,
 //!     },
-//!     orchestrator::{Orchestrator, SerializableReleasablePackage},
+//!     orchestrator::Orchestrator,
 //!     resolver::Resolver,
 //! };
 //!
 //! #[tokio::main]
-//! async fn main() -> releasaurus_core::result::Result<()> {
+//! async fn main() -> Result<(), Box<dyn Error>> {
 //!     let url = RepoUrl {
 //!         scheme: Scheme::Https,
 //!         host: "github.com".into(),
@@ -43,7 +47,7 @@
 //!     };
 //!
 //!     // 1. Build a forge client.
-//!     let mut forge: Box<dyn releasaurus_core::forge::traits::Forge> =
+//!     let mut forge: Box<dyn Forge> =
 //!         Box::new(Github::new(url, None).await?);
 //!
 //!     // 2. Load releasaurus.toml from the repository. This has to happen
@@ -79,20 +83,19 @@
 //!         .resolve(config.packages.clone())?;
 //!
 //!     // 4. Build the orchestrator and run the pipeline.
-//!     let fm = Rc::new(forge_manager);
 //!     let orchestrator = Orchestrator::builder()
 //!         .config(resolved_config)
-//!         .forge(Rc::clone(&fm))
+//!         .forge(Rc::new(forge_manager))
 //!         .build()?;
 //!
 //!     // 5. Inspect the projected releases before acting on them.
-//!     let next: Vec<SerializableReleasablePackage> =
-//!         orchestrator.get_next_releases(None).await?;
-//!     for pkg in &next {
+//!     for pkg in orchestrator.get_next_releases(None).await? {
 //!         println!("{} → {}", pkg.name, pkg.release.tag.name);
 //!     }
 //!
-//!     orchestrator.create_release_prs(None).await
+//!     orchestrator.create_release_prs(None).await?;
+//!
+//!     Ok(())
 //! }
 //! ```
 //!
@@ -101,31 +104,28 @@
 //! - [`config`] — TOML configuration types and deserialization;
 //!   [`config::overrides`] holds the runtime override types callers
 //!   supply from CLI flags
-//! - [`result`] — [`ReleasaurusError`][result::ReleasaurusError]
-//!   and [`Result`][result::Result]
 //! - [`forge`] — [`Forge`][forge::traits::Forge] trait and platform
-//!   implementations (GitHub, GitLab, Gitea, Local);
-//!   [`forge::config_loader`] reads `releasaurus.toml` from the
-//!   repository before the manager is built
+//!   implementations; [`forge::config_loader`] reads `releasaurus.toml`
+//!   from the repository before the manager is built
 //! - [`resolver`] — merges TOML config, CLI overrides, and defaults
 //!   into a [`resolver::ResolvedConfig`] holding the resolved
 //!   [`resolver::ResolvedPackage`]s
-//! - [`orchestrator`] — all release operations flow through
-//!   [`Orchestrator`][orchestrator::Orchestrator]; commit analysis,
-//!   package lifecycle staging, and language-specific manifest
-//!   updating are internal to the pipeline, and only the types the
-//!   orchestrator hands back are re-exported there
+//! - [`analyzer`] — commit analysis, version detection, and changelog
+//!   generation
+//! - [`updater`] — language-specific manifest updates
+//! - [`orchestrator`] — runs the pipeline; all release operations flow
+//!   through [`Orchestrator`][orchestrator::Orchestrator]
+//!
+//! Each module has its own `Error` type.
 //!
 //! [Releasaurus]: https://releasaurus.rgon.io
 
-mod analyzer;
-pub mod config;
-pub mod forge;
-pub mod orchestrator;
-mod packages;
-pub mod resolver;
-pub mod result;
-mod updater;
+pub use releasaurus_analyzer as analyzer;
+pub use releasaurus_config as config;
+pub use releasaurus_forge as forge;
+pub use releasaurus_orchestrator as orchestrator;
+pub use releasaurus_resolver as resolver;
+pub use releasaurus_updater as updater;
 
 /// Compiles the Rust examples in the book's library API page.
 #[cfg(doctest)]

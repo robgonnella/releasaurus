@@ -2314,12 +2314,66 @@ dependencies = [
  "serde_json",
  "simplelog",
  "tempfile",
+ "thiserror 2.0.27",
  "tokio",
  "url",
 ]
 
 [[package]]
+name = "releasaurus-analyzer"
+version = "1.4.2"
+dependencies = [
+ "chrono",
+ "derive_builder",
+ "git-conventional",
+ "indexmap",
+ "log",
+ "next_version",
+ "regex",
+ "releasaurus-config",
+ "releasaurus-forge",
+ "semver",
+ "serde",
+ "serde_json",
+ "tera",
+ "thiserror 2.0.27",
+ "url",
+]
+
+[[package]]
+name = "releasaurus-config"
+version = "1.4.2"
+dependencies = [
+ "chrono",
+ "derive_builder",
+ "indexmap",
+ "regex",
+ "schemars",
+ "serde",
+ "serde_json",
+ "serde_regex",
+ "strum",
+ "thiserror 2.0.27",
+ "toml",
+]
+
+[[package]]
 name = "releasaurus-core"
+version = "1.4.2"
+dependencies = [
+ "async-trait",
+ "releasaurus-analyzer",
+ "releasaurus-config",
+ "releasaurus-forge",
+ "releasaurus-orchestrator",
+ "releasaurus-resolver",
+ "releasaurus-updater",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "releasaurus-forge"
 version = "1.4.2"
 dependencies = [
  "async-trait",
@@ -2328,38 +2382,96 @@ dependencies = [
  "color-eyre",
  "derive_builder",
  "futures-util",
- "git-conventional",
  "git2",
  "gitlab",
  "graphql_client",
- "indexmap",
  "log",
- "md5",
  "mockall",
- "next_version",
  "octocrab",
- "quick-xml",
  "regex",
+ "releasaurus-config",
  "reqwest",
  "rustls",
- "schemars",
  "secrecy",
  "semver",
  "serde",
  "serde_json",
- "serde_regex",
  "strum",
  "temp-env",
  "tempfile",
- "tera",
  "test-log",
+ "thiserror 2.0.27",
+ "tokio",
+ "toml",
+ "url",
+ "wiremock",
+]
+
+[[package]]
+name = "releasaurus-orchestrator"
+version = "1.4.2"
+dependencies = [
+ "base64 0.23.1",
+ "chrono",
+ "derive_builder",
+ "git2",
+ "log",
+ "mockall",
+ "regex",
+ "releasaurus-analyzer",
+ "releasaurus-config",
+ "releasaurus-forge",
+ "releasaurus-resolver",
+ "releasaurus-updater",
+ "semver",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tera",
  "thiserror 2.0.27",
  "tl",
  "tokio",
- "toml",
- "toml_edit",
  "url",
- "wiremock",
+]
+
+[[package]]
+name = "releasaurus-resolver"
+version = "1.4.2"
+dependencies = [
+ "chrono",
+ "derive_builder",
+ "indexmap",
+ "log",
+ "regex",
+ "releasaurus-analyzer",
+ "releasaurus-config",
+ "releasaurus-forge",
+ "semver",
+ "tera",
+ "thiserror 2.0.27",
+ "toml",
+ "url",
+]
+
+[[package]]
+name = "releasaurus-updater"
+version = "1.4.2"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "indexmap",
+ "log",
+ "md5",
+ "quick-xml",
+ "regex",
+ "releasaurus-config",
+ "releasaurus-forge",
+ "semver",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+ "tokio",
+ "toml_edit",
 ]
 
 [[package]]

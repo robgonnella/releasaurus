@@ -1,0 +1,41 @@
+[package]
+name = "releasaurus-orchestrator"
+version = "1.4.2"
+edition.workspace = true
+rust-version = "1.94.1"
+description.workspace = true
+readme = "README.md"
+homepage.workspace = true
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+base64.workspace = true
+chrono.workspace = true
+derive_builder.workspace = true
+log.workspace = true
+regex.workspace = true
+releasaurus-analyzer = { path = "../analyzer", version = "1.4.2" }
+releasaurus-config = { path = "../config", version = "1.4.2" }
+releasaurus-forge = { path = "../forge", version = "1.4.2" }
+releasaurus-resolver = { path = "../resolver", version = "1.4.2" }
+releasaurus-updater = { path = "../updater", version = "1.4.2" }
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tera.workspace = true
+thiserror.workspace = true
+tl.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+git2.workspace = true
+mockall.workspace = true
+releasaurus-forge = { path = "../forge", version = "1.4.2", features = ["test-support"] }
+tempfile.workspace = true
+url.workspace = true
+
+[lints.rust]
+unnameable_types = "deny"

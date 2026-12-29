@@ -26,7 +26,7 @@ lint: && doc
     cargo clippy --all-targets --all-features -- -D warnings
 
 gen-schema:
-    cargo run -p releasaurus-core --bin gen_schema
+    cargo run -p releasaurus-config --bin gen_schema
 
 # Runs unit tests
 test *args:
