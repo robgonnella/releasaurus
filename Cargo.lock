@@ -2302,7 +2302,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "releasaurus"
-version = "1.4.2"
+version = "1.5.0-rc.1"
 dependencies = [
  "clap",
  "color-eyre",
@@ -2321,7 +2321,7 @@ dependencies = [
 
 [[package]]
 name = "releasaurus-analyzer"
-version = "1.4.2"
+version = "1.5.0-rc.1"
 dependencies = [
  "chrono",
  "derive_builder",
@@ -2342,7 +2342,7 @@ dependencies = [
 
 [[package]]
 name = "releasaurus-config"
-version = "1.4.2"
+version = "1.5.0-rc.1"
 dependencies = [
  "chrono",
  "derive_builder",
@@ -2359,7 +2359,7 @@ dependencies = [
 
 [[package]]
 name = "releasaurus-core"
-version = "1.4.2"
+version = "1.5.0-rc.1"
 dependencies = [
  "async-trait",
  "releasaurus-analyzer",
@@ -2375,7 +2375,7 @@ dependencies = [
 
 [[package]]
 name = "releasaurus-forge"
-version = "1.4.2"
+version = "1.5.0-rc.1"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2411,7 +2411,7 @@ dependencies = [
 
 [[package]]
 name = "releasaurus-orchestrator"
-version = "1.4.2"
+version = "1.5.0-rc.1"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -2439,7 +2439,7 @@ dependencies = [
 
 [[package]]
 name = "releasaurus-resolver"
-version = "1.4.2"
+version = "1.5.0-rc.1"
 dependencies = [
  "chrono",
  "derive_builder",
@@ -2458,7 +2458,7 @@ dependencies = [
 
 [[package]]
 name = "releasaurus-types"
-version = "1.4.2"
+version = "1.5.0-rc.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2472,7 +2472,7 @@ dependencies = [
 
 [[package]]
 name = "releasaurus-updater"
-version = "1.4.2"
+version = "1.5.0-rc.1"
 dependencies = [
  "async-trait",
  "chrono",

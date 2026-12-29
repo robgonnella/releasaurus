@@ -1,6 +1,6 @@
 [package]
 name = "releasaurus-resolver"
-version = "1.4.2"
+version = "1.5.0-rc.1"
 edition.workspace = true
 rust-version = "1.94.1"
 description = "Resolves Releasaurus configuration, overrides, and defaults into per-package settings"
@@ -17,9 +17,9 @@ derive_builder.workspace = true
 indexmap.workspace = true
 log.workspace = true
 regex.workspace = true
-releasaurus-analyzer = { path = "../analyzer", version = "1.4.2" }
-releasaurus-config = { path = "../config", version = "1.4.2" }
-releasaurus-types = { path = "../types", version = "1.4.2" }
+releasaurus-analyzer = { path = "../analyzer", version = "1.5.0-rc.1" }
+releasaurus-config = { path = "../config", version = "1.5.0-rc.1" }
+releasaurus-types = { path = "../types", version = "1.5.0-rc.1" }
 semver.workspace = true
 tera.workspace = true
 thiserror.workspace = true

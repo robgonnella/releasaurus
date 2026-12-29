@@ -1,6 +1,6 @@
 [package]
 name = "releasaurus-orchestrator"
-version = "1.4.2"
+version = "1.5.0-rc.1"
 edition.workspace = true
 rust-version = "1.94.1"
 description = "Runs the Releasaurus release pipeline, from commits to release pull requests and releases"
@@ -17,12 +17,12 @@ chrono.workspace = true
 derive_builder.workspace = true
 log.workspace = true
 regex.workspace = true
-releasaurus-analyzer = { path = "../analyzer", version = "1.4.2" }
-releasaurus-config = { path = "../config", version = "1.4.2" }
-releasaurus-forge = { path = "../forge", version = "1.4.2" }
-releasaurus-resolver = { path = "../resolver", version = "1.4.2" }
-releasaurus-types = { path = "../types", version = "1.4.2" }
-releasaurus-updater = { path = "../updater", version = "1.4.2" }
+releasaurus-analyzer = { path = "../analyzer", version = "1.5.0-rc.1" }
+releasaurus-config = { path = "../config", version = "1.5.0-rc.1" }
+releasaurus-forge = { path = "../forge", version = "1.5.0-rc.1" }
+releasaurus-resolver = { path = "../resolver", version = "1.5.0-rc.1" }
+releasaurus-types = { path = "../types", version = "1.5.0-rc.1" }
+releasaurus-updater = { path = "../updater", version = "1.5.0-rc.1" }
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -34,7 +34,7 @@ tokio.workspace = true
 [dev-dependencies]
 git2.workspace = true
 mockall.workspace = true
-releasaurus-forge = { path = "../forge", version = "1.4.2", features = ["test-support"] }
+releasaurus-forge = { path = "../forge", version = "1.5.0-rc.1", features = ["test-support"] }
 tempfile.workspace = true
 url.workspace = true
 

@@ -1,6 +1,6 @@
 [package]
 name = "releasaurus-types"
-version = "1.4.2"
+version = "1.5.0-rc.1"
 edition.workspace = true
 rust-version = "1.94.1"
 description = "Shared domain types for the Releasaurus release automation libraries"
@@ -15,7 +15,7 @@ categories = ["development-tools"]
 async-trait.workspace = true
 chrono.workspace = true
 derive_builder.workspace = true
-releasaurus-config = { path = "../config", version = "1.4.2" }
+releasaurus-config = { path = "../config", version = "1.5.0-rc.1" }
 semver.workspace = true
 serde.workspace = true
 thiserror.workspace = true
