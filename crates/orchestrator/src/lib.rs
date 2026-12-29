@@ -4,7 +4,7 @@ pub mod packages;
 mod pr_body;
 mod result;
 
-pub use result::Error;
+pub use result::{Error, Result};
 
 use crate::{
     package_processor::{PackageProcessor, PrBranchResult},
@@ -14,7 +14,6 @@ use crate::{
         release_pr::{PRBundle, ReleasePRPackage},
     },
     pr_body::{parse_pr_body, pr_body_has_package},
-    result::Result,
 };
 use derive_builder::Builder;
 use releasaurus_forge::{

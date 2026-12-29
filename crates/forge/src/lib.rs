@@ -18,7 +18,7 @@ pub mod gitlab;
 pub mod local;
 pub mod manager;
 pub mod request;
-pub mod result;
+mod result;
 pub mod traits;
 
 pub use result::{Error, Result};

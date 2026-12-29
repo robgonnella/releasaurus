@@ -1,12 +1,13 @@
-//! Custom forge error types for improved type safety and error handling.
+//! Error type for forge and git operations.
 
 use thiserror::Error as ThisError;
 
 /// Result type alias using forge::Error
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// Main error type for Releasaurus operations.
+/// Errors from forge and git operations.
 #[derive(ThisError, Debug)]
+#[non_exhaustive]
 pub enum Error {
     // Forge/Git errors
     #[error("Forge operation failed: {0}")]
@@ -15,7 +16,7 @@ pub enum Error {
     #[error("Invalid arguments: {0}")]
     InvalidArgs(String),
 
-    #[error("Invalid config: {0}")]
+    #[error("Invalid configuration: {0}")]
     InvalidConfig(String),
 
     #[error("Git operation failed: {0}")]
@@ -277,7 +278,7 @@ mod tests {
         assert_eq!(err.to_string(), "Forge operation failed: API call failed");
 
         let err = Error::invalid_config("missing field");
-        assert_eq!(err.to_string(), "Invalid config: missing field");
+        assert_eq!(err.to_string(), "Invalid configuration: missing field");
     }
 
     #[test]

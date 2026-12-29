@@ -1,9 +1,10 @@
-//! Custom config error types with improved type safety and error handling
+//! Error type for loading and validating configuration.
 
 use thiserror::Error as ThisError;
 
-/// Main error type for Releasaurus operations.
+/// Errors from loading and validating configuration.
 #[derive(ThisError, Debug)]
+#[non_exhaustive]
 pub enum Error {
     #[error("Invalid configuration: {0}")]
     InvalidConfig(String),
@@ -11,8 +12,8 @@ pub enum Error {
     #[error("Base branch not configured")]
     BaseBranchNotConfigured,
 
-    #[error("chrono parse error: {0}")]
-    Other(#[from] chrono::ParseError),
+    #[error("Datetime parse error: {0}")]
+    ChronoParseError(#[from] chrono::ParseError),
 }
 
 impl Error {
