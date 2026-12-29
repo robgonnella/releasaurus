@@ -1,5 +1,5 @@
 //! Individual resolution functions used by
-//! [`Resolver::resolve`][crate::resolver::Resolver::resolve].
+//! [`Resolver::resolve`][crate::Resolver::resolve].
 //!
 //! Each sub-module handles one aspect of package config resolution:
 //! base branch, tag prefix, prerelease settings, commit modifiers,

@@ -8,8 +8,8 @@ general questions through GitHub Discussions.
 
 ## Development Setup
 
-**Prerequisites:** Rust 1.92+ ([rustup](https://rustup.rs/)), Git, and a
-GitHub/GitLab/Gitea account for testing.
+**Prerequisites:** Rust 1.94.1+ ([rustup](https://rustup.rs/)), Git, and
+a GitHub/GitLab/Gitea account for testing.
 
 This project uses [Mise](https://mise.jdx.dev/) to manage the Rust
 version and dev tools (see
@@ -41,6 +41,18 @@ To build and install from source directly:
 cargo install --path crates/cli
 ```
 
+## Project Layout
+
+The code is a Cargo workspace with one directory per crate under
+`crates/`. [Library API](./library-api.md#using-a-single-crate) lists what
+each library crate does. `crates/cli` is the command-line tool and only
+parses arguments and calls the libraries. `crates/core` re-exports the
+other libraries and has no code of its own.
+
+All crates share one version and are released together. If you add a
+crate, also add it to `sub_packages` in `releasaurus.toml`; a unit test
+fails if you forget.
+
 ## Running Tests
 
 There are two kinds of tests:
@@ -69,33 +81,35 @@ just test-github-integration       # a single forge's integration tests
 ```
 
 > **Azure DevOps test setup:** the test repo's default branch must have
-> no branch policies (the reset routine force-resets history via a
-> temporary branch swap). The PAT needs `Code: Read & Write` and
+> no branch policies, and the token's user needs its **Allow rewriting
+> history (force push)** permission, because the reset routine
+> force-updates the branch. The PAT needs `Code: Read & Write` and
 > `Pull Request Threads: Read & Write`.
 
 ## Coding Standards
 
 - Format with `cargo fmt` and lint with `cargo clippy`.
 - Write documentation comments for public APIs.
-- Test outcomes, not implementation; keep tests minimal and use the
-  existing `test_helpers.rs` patterns; name tests descriptively
+- Test outcomes, not implementation; keep tests minimal and reuse the
+  helpers in nearby tests; name tests descriptively
   (`returns_all_manifest_targets`, not `test_1`).
 
 ## Adding a New Language Updater
 
-Each language updater lives under `crates/core/src/updater/<lang>/` and
+Each language updater lives under `crates/updater/src/<lang>/` and
 consists of a `ReleaseType` variant, a manifests module, an updater
 module, file parsers, tests, and docs. To add one:
 
 1. **Add the `ReleaseType` variant** in
-   `crates/core/src/config/release_type.rs`.
+   `crates/config/src/release_type.rs`. Add it to `ReleaseTypeRepr` in the
+   same file too, or the new name is rejected in `releasaurus.toml`.
 2. **Create the manifests module**
-   (`crates/core/src/updater/<lang>/manifests.rs`, implementing
+   (`crates/updater/src/<lang>/manifests.rs`, implementing
    `ManifestTargets`).
-3. **Create the updater** (`crates/core/src/updater/<lang>/updater.rs`
+3. **Create the updater** (`crates/updater/src/<lang>/updater.rs`
    implementing `FileUpdater`, plus per-format file parsers) and declare
-   the module in `crates/core/src/updater.rs`.
-4. **Register both** in `crates/core/src/updater/dispatch.rs`: add an
+   the module in `crates/updater/src/lib.rs`.
+4. **Register both** in `crates/updater/src/dispatch.rs`: add an
    `Updater` variant and an arm to each of `new`, `manifest_targets`,
    `update_all`, and the `Debug` impl.
 5. **Add tests** for manifest generation, updater integration, and each

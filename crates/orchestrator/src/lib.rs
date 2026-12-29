@@ -1,3 +1,8 @@
+//! Runs the release pipeline.
+//!
+//! [`Orchestrator`] is the entry point: it reads commits, opens release
+//! PRs, and tags and publishes releases.
+
 mod commit_fetcher;
 mod package_processor;
 mod packages;

@@ -1,9 +1,10 @@
 //! Language-specific version file updaters.
 //!
-//! [`manager::UpdateManager`] is the entry point: it lists the manifests a
-//! package of a given release type may have, then loads them and generates
-//! the file changes for a release. [`package`] holds the types it takes and
-//! returns.
+//! [`manager::UpdateManager`] is the entry point. Its `manifest_targets`
+//! lists the manifests a package of a given release type may have. Set those
+//! on each [`package::UpdaterPackage`], then pass the packages to
+//! `get_file_changes_for_packages` to load the files and get the changes for
+//! a release.
 
 mod composite;
 mod dispatch;
