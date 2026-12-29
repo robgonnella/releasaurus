@@ -7,7 +7,7 @@ use releasaurus_types::TagVersion;
 /// Ignores commits; the version is the current UTC time. The current tag is
 /// consulted only to continue a [`COUNTER_SUFFIX`] counter on the same date.
 ///
-/// [`COUNTER_SUFFIX`]: crate::config::versioning::COUNTER_SUFFIX
+/// [`COUNTER_SUFFIX`]: releasaurus_config::versioning::COUNTER_SUFFIX
 pub struct StrftimeVersionStrategy {
     fmt: String,
 }

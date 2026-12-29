@@ -3,13 +3,13 @@ name = "releasaurus-core"
 version = "1.4.2"
 edition.workspace = true
 rust-version = "1.94.1"
-description.workspace = true
+description = "Library API for the Releasaurus release automation pipeline"
 readme = "README.md"
 homepage.workspace = true
 repository.workspace = true
 license.workspace = true
 keywords.workspace = true
-categories.workspace = true
+categories = ["development-tools"]
 
 [dependencies]
 releasaurus-analyzer = { path = "../analyzer", version = "1.4.2" }

@@ -1,3 +1,8 @@
+//! Merges TOML configuration, runtime overrides, and defaults.
+//!
+//! [`Resolver::resolve`] produces the [`ResolvedConfig`] the release
+//! pipeline runs on, with one [`ResolvedPackage`] per configured package.
+
 mod packages;
 mod resolvers;
 mod result;

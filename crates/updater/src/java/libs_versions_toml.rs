@@ -91,7 +91,7 @@ fn normalize(s: &str) -> String {
         .collect()
 }
 
-/// Finds a key in the [versions] table that matches the package name after
+/// Finds a key in the `[versions]` table that matches the package name after
 /// normalization. Returns the original key string so it can be used for
 /// insertion (preserving the user's chosen casing/style).
 fn find_version_key(

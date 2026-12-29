@@ -44,9 +44,8 @@ impl<'a> GroupParser<'a> {
     ///
     /// Falls back to [`Group::Miscellaneous`] for anything nothing else
     /// claimed, so the returned title is never empty. Only returns `None` if
-    /// `named_parsers` has no `Miscellaneous` entry at all, which
-    /// [`resolve_named_parsers`][crate::resolver::resolvers::versioning] never
-    /// produces.
+    /// `named_parsers` has no `Miscellaneous` entry at all, which the resolver
+    /// crate never produces.
     pub fn parse(&self, commit: &Commit) -> Option<Parsed> {
         let msg = commit.raw_message.trim();
 

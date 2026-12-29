@@ -1299,7 +1299,6 @@ mod tests {
     #[test]
     fn parse_reworded_commit_fails_with_invalid_sha() {
         let result = parse_reworded_commit("abc=fix: new message");
-        println!("result: {:#?}", result);
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), Error::Resolver(_)));
     }
