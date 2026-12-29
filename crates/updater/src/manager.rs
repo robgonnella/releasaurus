@@ -1,6 +1,6 @@
 //! Framework and package management for multi-language support.
 use crate::manifests::ManifestPackage;
-use crate::package::UpdaterPackage;
+use crate::package::{ManifestTarget, UpdaterPackage};
 use crate::{
     dispatch::Updater,
     generic::updater::GenericUpdater,
@@ -46,6 +46,21 @@ struct ReleasingPackage {
 pub struct UpdateManager {}
 
 impl UpdateManager {
+    /// Every manifest a package of this release type may have. Empty for
+    /// [`ReleaseType::Generic`], which has no manifests of its own.
+    pub fn manifest_targets(
+        release_type: ReleaseType,
+        pkg_name: &str,
+        workspace_path: &Path,
+        pkg_path: &Path,
+    ) -> Vec<ManifestTarget> {
+        Updater::new(release_type).manifest_targets(
+            pkg_name,
+            workspace_path,
+            pkg_path,
+        )
+    }
+
     /// Generate all file changes needed to bump versions for a
     /// package.
     ///

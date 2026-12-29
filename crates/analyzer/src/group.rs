@@ -6,7 +6,7 @@ use releasaurus_config::versioning::{Group, Parser};
 /// matching parser wants the commit dropped entirely.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Parsed {
-    /// The value for [`Commit::group`][crate::analyzer::commit::Commit]:
+    /// The value for [`Commit::group`][crate::commit::Commit]:
     /// the group title prefixed with its `<!-- NN -->` sort tag.
     pub group: String,
     /// When `true` the commit is omitted from both the changelog and the
@@ -433,7 +433,7 @@ mod tests {
     /// `Group::Breaking` is the one group this parser does not select by
     /// `pattern` - it reads [`Commit::breaking`] instead. A user pattern
     /// reaches that flag earlier, in
-    /// [`parse_forge_commit`][crate::analyzer::commit::Commit::parse_forge_commit],
+    /// [`parse_forge_commit`][crate::commit::Commit::parse_forge_commit],
     /// via the resolved `custom_major_increment_regex`; by the time a commit
     /// gets here the decision is already made. So `breaking.pattern` is
     /// deliberately inert at this layer, and the flag alone decides.

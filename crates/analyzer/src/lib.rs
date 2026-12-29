@@ -5,7 +5,7 @@
 
 pub mod commit;
 pub mod config;
-pub mod group;
+mod group;
 mod helpers;
 pub mod release;
 mod result;

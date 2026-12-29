@@ -1,25 +1,25 @@
 //! Language-specific version file updaters.
 //!
-//! [`manager::UpdateManager`] orchestrates manifest loading and
-//! file change generation. [`traits::FileUpdater`] is the trait
-//! implemented by each language module. [`dispatch::Updater`]
-//! selects the right updater at runtime using static dispatch.
+//! [`manager::UpdateManager`] is the entry point: it lists the manifests a
+//! package of a given release type may have, then loads them and generates
+//! the file changes for a release. [`package`] holds the types it takes and
+//! returns.
 
 mod composite;
-pub mod dispatch;
-pub mod generic;
-pub mod go;
-pub mod helm;
-pub mod java;
+mod dispatch;
+mod generic;
+mod go;
+mod helm;
+mod java;
 pub mod manager;
-pub mod manifests;
-pub mod node;
+mod manifests;
+mod node;
 pub mod package;
-pub mod php;
-pub mod python;
+mod php;
+mod python;
 mod result;
-pub mod ruby;
-pub mod rust;
-pub mod traits;
+mod ruby;
+mod rust;
+mod traits;
 
 pub use result::{Error, Result};
