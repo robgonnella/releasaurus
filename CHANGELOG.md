@@ -1,3 +1,39 @@
+# [1.5.0-rc.1](https://github.com/robgonnella/releasaurus/compare/v1.4.2...v1.5.0-rc.1) - 2026-12-29
+
+### 🚀 Features
+
+- searches common locations for releasaurus.toml [_(a4dd82d4)_](https://github.com/robgonnella/releasaurus/commit/a4dd82d46428f5e04b6c5bb0027e272a56abfae4) _(Rob Gonnella)_ [_(PR 430)_](https://github.com/robgonnella/releasaurus/pull/430)
+
+### 🐛 Bug Fixes
+
+- restores cross builds broken by TOML 1.1 syntax [_(b89a32a2)_](https://github.com/robgonnella/releasaurus/commit/b89a32a25895cbd3721a59aa7b126812359a8309) _(Rob Gonnella)_ [_(PR 437)_](https://github.com/robgonnella/releasaurus/pull/437)
+
+- resolve annotated and lightweight tags to their commit [_(0badbd7d)_](https://github.com/robgonnella/releasaurus/commit/0badbd7d40d26ce868304ecc126eb253521fd534) _(Rob Gonnella)_ [_(PR 433)_](https://github.com/robgonnella/releasaurus/pull/433)
+
+- includes git as dependency in alpine image [_(c4f1f17a)_](https://github.com/robgonnella/releasaurus/commit/c4f1f17a0989965b383ba192578e44bb63cfee57) _(Rob Gonnella)_ [_(PR 432)_](https://github.com/robgonnella/releasaurus/pull/432)
+
+### 🚜 Refactor
+
+- narrows the public API of the library crates [_(eaeee7ff)_](https://github.com/robgonnella/releasaurus/commit/eaeee7ff7d9c5cf984d8ea1f8e0f956a5e8c5c9b) _(Rob Gonnella)_ [_(PR 437)_](https://github.com/robgonnella/releasaurus/pull/437)
+
+- reports wrapped errors once and unifies error types [_(a1217418)_](https://github.com/robgonnella/releasaurus/commit/a1217418ab238b23bd1a5c7f7e749f06df62bfc1) _(Rob Gonnella)_ [_(PR 437)_](https://github.com/robgonnella/releasaurus/pull/437)
+
+- moves shared domain types into their own crate [_(f67b512c)_](https://github.com/robgonnella/releasaurus/commit/f67b512c47c2ab4fab082be2b786c3086ca321a5) _(Rob Gonnella)_ [_(PR 437)_](https://github.com/robgonnella/releasaurus/pull/437)
+
+- separates core into multiple crates [_(67ed9920)_](https://github.com/robgonnella/releasaurus/commit/67ed9920e8a8b57c7fc8558966f4e1e690626c47) _(Rob Gonnella)_ [_(PR 437)_](https://github.com/robgonnella/releasaurus/pull/437)
+
+- replace unmaintained merge crate with a Merge trait [_(e2cad8ac)_](https://github.com/robgonnella/releasaurus/commit/e2cad8ac4f2ea5a1fcb5d0ca833e7baf06ed336b) _(Rob Gonnella)_ [_(PR 435)_](https://github.com/robgonnella/releasaurus/pull/435)
+
+### 📚 Documentation
+
+- describes the split crates and updates contributor docs [_(e396d106)_](https://github.com/robgonnella/releasaurus/commit/e396d1069501a4f9aa6efd473a0271b305504047) _(Rob Gonnella)_ [_(PR 437)_](https://github.com/robgonnella/releasaurus/pull/437)
+
+- fix library API examples and compile them in doc tests [_(1fe16d83)_](https://github.com/robgonnella/releasaurus/commit/1fe16d83ff135fff96c2ecbc8d25d2d3e1d2612e) _(Rob Gonnella)_ [_(PR 430)_](https://github.com/robgonnella/releasaurus/pull/430)
+
+### 🧪 Testing
+
+- adds test for resolving default versioning [_(f1566307)_](https://github.com/robgonnella/releasaurus/commit/f1566307f750f30043efc9c47b9b3dcf387822b0) _(Rob Gonnella)_ [_(PR 436)_](https://github.com/robgonnella/releasaurus/pull/436)
+
 # [1.4.2](https://github.com/robgonnella/releasaurus/compare/v1.4.1...v1.4.2) - 2026-12-15
 
 ### 🐛 Bug Fixes

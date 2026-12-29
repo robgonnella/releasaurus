@@ -1,6 +1,6 @@
 [package]
 name = "releasaurus-config"
-version = "1.4.2"
+version = "1.5.0-rc.1"
 edition.workspace = true
 rust-version = "1.94.1"
 description = "Configuration types for Releasaurus and its releasaurus.toml file"
