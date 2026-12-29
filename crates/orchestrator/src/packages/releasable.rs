@@ -1,7 +1,7 @@
 use regex::Regex;
 use releasaurus_analyzer::release::Release;
 use releasaurus_config::release_type::ReleaseType;
-use releasaurus_forge::request::Tag;
+use releasaurus_types::Tag;
 use releasaurus_updater::package::{
     ManifestTarget, UpdaterPackage, UpdaterSubPackage,
 };

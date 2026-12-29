@@ -12,12 +12,10 @@ use releasaurus_config::{
 };
 use releasaurus_forge::{
     config::PENDING_LABEL,
-    request::{
-        Commit, ForgeCommitBuilder, PrMetadataBlock, PullRequest, Tag,
-        TagVersion,
-    },
+    request::{Commit, PrMetadataBlock, PullRequest},
     traits::MockForge,
 };
+use releasaurus_types::{ForgeCommitBuilder, Tag, TagVersion};
 
 use super::common::*;
 

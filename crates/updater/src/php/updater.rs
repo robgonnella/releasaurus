@@ -5,7 +5,7 @@ use crate::{
     traits::FileUpdater,
 };
 use releasaurus_config::release_type::ReleaseType;
-use releasaurus_forge::request::FileChange;
+use releasaurus_types::FileChange;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -107,7 +107,7 @@ impl FileUpdater for PhpUpdater {
 mod tests {
     use super::*;
     use crate::manifests::{ManifestFile, ManifestPackage};
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
     use std::path::Path;
 
     #[test]

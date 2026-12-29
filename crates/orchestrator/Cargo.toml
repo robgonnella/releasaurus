@@ -21,6 +21,7 @@ releasaurus-analyzer = { path = "../analyzer", version = "1.4.2" }
 releasaurus-config = { path = "../config", version = "1.4.2" }
 releasaurus-forge = { path = "../forge", version = "1.4.2" }
 releasaurus-resolver = { path = "../resolver", version = "1.4.2" }
+releasaurus-types = { path = "../types", version = "1.4.2" }
 releasaurus-updater = { path = "../updater", version = "1.4.2" }
 semver.workspace = true
 serde.workspace = true

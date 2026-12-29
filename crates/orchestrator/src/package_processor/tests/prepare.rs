@@ -13,11 +13,9 @@ use releasaurus_config::{
     defaults::DefaultsConfig,
     package::{PackageConfig, PackageConfigBuilder},
 };
-use releasaurus_forge::{
-    request::{
-        ForgeCommit, ForgeCommitBuilder, ForgeCommitPR, Tag, TagVersion,
-    },
-    traits::MockForge,
+use releasaurus_forge::traits::MockForge;
+use releasaurus_types::{
+    ForgeCommit, ForgeCommitBuilder, ForgeCommitPR, Tag, TagVersion,
 };
 
 #[tokio::test]

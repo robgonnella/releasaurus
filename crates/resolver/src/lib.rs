@@ -14,7 +14,7 @@ use releasaurus_config::{
     overrides::{CommitModifiers, GlobalOverrides, PackageOverridesHash},
     package::PackageConfig,
 };
-use releasaurus_forge::{config::DEFAULT_PR_BRANCH_PREFIX, link::LinkStyle};
+use releasaurus_types::LinkStyle;
 use std::rc::Rc;
 use url::Url;
 
@@ -25,6 +25,9 @@ pub use crate::packages::{
 pub use resolvers::commit_modifiers::validate_sha;
 
 pub use result::Error;
+
+/// Branch name prefix for release PRs.
+const PR_BRANCH_PREFIX: &str = "releasaurus-release";
 
 /// Fully resolved runtime configuration for the release pipeline.
 ///
@@ -52,7 +55,7 @@ impl ResolvedConfig {
     /// The release branch a package's PR lives on. Shared by every
     /// package unless `separate_pull_requests` is set.
     pub fn release_branch_for(&self, package_name: &str) -> String {
-        let branch = format!("{DEFAULT_PR_BRANCH_PREFIX}-{}", self.base_branch);
+        let branch = format!("{PR_BRANCH_PREFIX}-{}", self.base_branch);
 
         if self.separate_pull_requests {
             return format!("{branch}-{package_name}");

@@ -2,7 +2,7 @@ use crate::{
     result::Result,
     version_strategy::{context::Context, traits::VersionStrategy},
 };
-use releasaurus_forge::request::TagVersion;
+use releasaurus_types::TagVersion;
 use semver::BuildMetadata;
 
 /// Strategy for when all versions should contain build metadata

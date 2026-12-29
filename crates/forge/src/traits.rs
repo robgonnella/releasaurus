@@ -1,13 +1,11 @@
 //! Common trait interface for Git forge platforms (GitHub, GitLab, Gitea).
 use crate::{
-    link::LinkStyle,
     request::{
         Commit, CreateCommitRequest, CreatePrRequest,
-        CreateReleaseBranchRequest, CreateReleaseRequest, FileChange,
-        ForgeCommit, ForgeCommitPR, GetFileContentRequest, GetPrRequest,
-        PrLabelsRequest, PrMetadataBlock, PullRequest, ReleaseByTagResponse,
-        ResolvedCreateCommitRequest, ResolvedCreateReleaseBranchRequest, Tag,
-        TagResponse, UpdatePrRequest,
+        CreateReleaseBranchRequest, CreateReleaseRequest,
+        GetFileContentRequest, GetPrRequest, PrLabelsRequest, PrMetadataBlock,
+        PullRequest, ReleaseByTagResponse, ResolvedCreateCommitRequest,
+        ResolvedCreateReleaseBranchRequest, TagResponse, UpdatePrRequest,
     },
     result::Result,
 };
@@ -15,6 +13,9 @@ use async_trait::async_trait;
 #[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use releasaurus_config::{repository::GitUserConfig, versioning::VersionType};
+use releasaurus_types::{
+    FileChange, ForgeCommit, ForgeCommitPR, LinkStyle, Tag,
+};
 use std::any::Any;
 use url::Url;
 
@@ -130,32 +131,6 @@ pub trait Forge: Any + Send + Sync {
             div_attribute: String::new(),
         }
     }
-}
-
-/// Abstraction for loading file content from a source.
-///
-/// This trait allows updaters to load manifest files without depending on
-/// specific forge implementations. It can be implemented by ForgeManager,
-/// local filesystem adapters, test mocks, or any other file source.
-#[async_trait]
-pub trait FileLoader: Send + Sync {
-    /// Load the content of a file from the source.
-    ///
-    /// # Arguments
-    ///
-    /// * `branch` - Optional branch name to load the file from
-    /// * `path` - Path to the file relative to the repository root
-    ///
-    /// # Returns
-    ///
-    /// * `Ok(Some(String))` - File was found and content loaded successfully
-    /// * `Ok(None)` - File does not exist at the specified path
-    /// * `Err(_)` - An error occurred while attempting to load the file
-    async fn load_file(
-        &self,
-        branch: Option<String>,
-        path: String,
-    ) -> Result<Option<String>>;
 }
 
 /// Trait that allows us to uniformly process different types of request that

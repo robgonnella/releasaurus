@@ -3,7 +3,7 @@ use crate::result::Result;
 use crate::traits::FileUpdater;
 use quick_xml::events::{BytesText, Event};
 use quick_xml::{Reader, Writer as XmlWriter};
-use releasaurus_forge::request::{FileChange, FileUpdateType};
+use releasaurus_types::{FileChange, FileUpdateType};
 
 /// Handles Maven pom.xml file parsing and version updates for Java packages.
 pub struct Maven {}
@@ -113,7 +113,7 @@ mod tests {
     use super::*;
     use crate::manifests::ManifestPackage;
     use releasaurus_config::release_type::ReleaseType;
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
     use std::path::Path;
 
     #[test]

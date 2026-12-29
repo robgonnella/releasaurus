@@ -4,7 +4,7 @@ use crate::{
 };
 use regex::Regex;
 use releasaurus_config::prerelease::PrereleaseStrategy;
-use releasaurus_forge::request::{ForgeCommit, TagVersion};
+use releasaurus_types::{ForgeCommit, TagVersion};
 use semver::{Prerelease, Version};
 use std::{borrow::Cow, sync::LazyLock};
 
@@ -71,7 +71,7 @@ pub fn graduate_prerelease(version: &Version) -> Version {
 #[cfg(test)]
 mod tests {
     use releasaurus_config::versioning::{Group, NAMED_PARSERS};
-    use releasaurus_forge::request::ForgeCommitBuilder;
+    use releasaurus_types::ForgeCommitBuilder;
 
     use super::*;
 

@@ -12,7 +12,7 @@ use releasaurus_config::{
         Parser, VersionType,
     },
 };
-use releasaurus_forge::link::LinkStyle;
+use releasaurus_types::LinkStyle;
 use url::Url;
 
 /// Configuration for commit analysis and changelog generation.

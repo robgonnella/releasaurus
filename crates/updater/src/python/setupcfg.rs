@@ -3,7 +3,7 @@ use crate::{
     traits::FileUpdater,
 };
 use regex::{Captures, Regex};
-use releasaurus_forge::request::{FileChange, FileUpdateType};
+use releasaurus_types::{FileChange, FileUpdateType};
 use std::sync::LazyLock;
 
 /// A `version` option, quoted or not. Values are unquoted text, so the
@@ -87,7 +87,7 @@ mod tests {
     use crate::manifests::{ManifestFile, ManifestPackage};
     use chrono::{TimeZone, Utc};
     use releasaurus_config::release_type::ReleaseType;
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
     use std::path::Path;
 
     #[test]

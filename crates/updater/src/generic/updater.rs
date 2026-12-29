@@ -1,6 +1,6 @@
 use crate::{manifests::ManifestFile, result::Result, traits::FileUpdater};
 use regex::{Captures, Regex};
-use releasaurus_forge::request::{FileChange, FileUpdateType};
+use releasaurus_types::{FileChange, FileUpdateType};
 
 /// Generic package updater for projects without specific language support.
 #[derive(Default)]
@@ -77,7 +77,7 @@ mod tests {
     use releasaurus_config::{
         package::GENERIC_VERSION_REGEX, release_type::ReleaseType,
     };
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
     use semver::Version;
     use std::path::Path;
 

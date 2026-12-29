@@ -1,6 +1,6 @@
 use crate::{manifests::ManifestFile, result::Result, traits::FileUpdater};
 use regex::Regex;
-use releasaurus_forge::request::{FileChange, FileUpdateType};
+use releasaurus_types::{FileChange, FileUpdateType};
 
 /// Handles yarn.lock file parsing and version updates for Node.js packages.
 pub struct YarnLock {}
@@ -90,7 +90,7 @@ mod tests {
     use super::*;
     use crate::manifests::{ManifestFile, ManifestPackage};
     use releasaurus_config::release_type::ReleaseType;
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
     use std::path::Path;
 
     fn package(name: &str, version: &str) -> ManifestPackage {

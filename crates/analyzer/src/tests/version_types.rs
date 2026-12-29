@@ -19,7 +19,7 @@ use releasaurus_config::{
     prerelease::{PrereleaseConfig, PrereleaseStrategy},
     versioning::VersionType,
 };
-use releasaurus_forge::request::{ForgeCommit, Tag, TagVersion};
+use releasaurus_types::{ForgeCommit, Tag, TagVersion};
 use semver::{BuildMetadata, Version as SemVer};
 
 #[test]

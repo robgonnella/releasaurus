@@ -12,7 +12,7 @@
 
 use crate::{Analyzer, config::AnalyzerConfig};
 use releasaurus_config::prerelease::{PrereleaseConfig, PrereleaseStrategy};
-use releasaurus_forge::request::{ForgeCommit, Tag, TagVersion};
+use releasaurus_types::{ForgeCommit, Tag, TagVersion};
 use semver::Version as SemVer;
 
 #[test]

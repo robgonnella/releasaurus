@@ -9,7 +9,7 @@ use crate::{
     traits::FileUpdater,
 };
 use releasaurus_config::release_type::ReleaseType;
-use releasaurus_forge::request::FileChange;
+use releasaurus_types::FileChange;
 
 /// Node.js package updater for npm, yarn, and pnpm projects.
 pub struct NodeUpdater {
@@ -52,7 +52,7 @@ mod tests {
         result::Error,
     };
     use releasaurus_config::release_type::ReleaseType;
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
     use std::path::Path;
 
     #[test]

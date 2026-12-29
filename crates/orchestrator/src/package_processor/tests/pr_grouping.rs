@@ -10,10 +10,8 @@ use super::common::*;
 use releasaurus_config::{
     Config, package::PackageConfigBuilder, repository::RepositoryConfig,
 };
-use releasaurus_forge::{
-    request::{Tag, TagVersion},
-    traits::MockForge,
-};
+use releasaurus_forge::traits::MockForge;
+use releasaurus_types::{Tag, TagVersion};
 use semver::Version;
 
 #[tokio::test]

@@ -3,7 +3,7 @@ use crate::{
     version_strategy::{context::Context, traits::VersionStrategy},
 };
 use chrono::{Datelike, Timelike, Utc};
-use releasaurus_forge::request::TagVersion;
+use releasaurus_types::TagVersion;
 use semver::Version;
 
 /// Current UTC date and time, split into the fields the date-based

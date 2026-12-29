@@ -13,10 +13,8 @@ use releasaurus_analyzer::release::Release;
 use releasaurus_config::{
     Config, changelog::ChangelogConfig, package::PackageConfig,
 };
-use releasaurus_forge::{
-    request::{Tag, TagVersion},
-    traits::MockForge,
-};
+use releasaurus_forge::traits::MockForge;
+use releasaurus_types::{Tag, TagVersion};
 use std::{io::Write, path::PathBuf};
 use tempfile::NamedTempFile;
 

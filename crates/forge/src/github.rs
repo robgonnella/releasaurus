@@ -15,11 +15,10 @@ use crate::{
         },
     },
     request::{
-        Commit, CreatePrRequest, CreateReleaseRequest, ForgeCommit,
-        ForgeCommitPR, GetFileContentRequest, GetPrRequest, PrLabelsRequest,
-        PullRequest, ReleaseByTagResponse, ResolvedCreateCommitRequest,
-        ResolvedCreateReleaseBranchRequest, ResolvedFileChange, Tag,
-        TagResponse, TagVersion, UpdatePrRequest,
+        Commit, CreatePrRequest, CreateReleaseRequest, GetFileContentRequest,
+        GetPrRequest, PrLabelsRequest, PullRequest, ReleaseByTagResponse,
+        ResolvedCreateCommitRequest, ResolvedCreateReleaseBranchRequest,
+        ResolvedFileChange, TagResponse, UpdatePrRequest,
     },
     result::{Error, Result},
     traits::Forge,
@@ -38,6 +37,7 @@ use releasaurus_config::{
     },
     versioning::VersionType,
 };
+use releasaurus_types::{ForgeCommit, ForgeCommitPR, Tag, TagVersion};
 use reqwest::StatusCode;
 use secrecy::{ExposeSecret, SecretString};
 use tokio::pin;

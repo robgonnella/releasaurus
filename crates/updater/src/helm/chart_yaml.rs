@@ -4,7 +4,7 @@ use crate::{
 };
 use regex::Regex;
 use releasaurus_config::release_type::ReleaseType;
-use releasaurus_forge::request::{FileChange, FileUpdateType};
+use releasaurus_types::{FileChange, FileUpdateType};
 use std::sync::LazyLock;
 
 /// Helm-specific version regex matching only the chart's own `version`
@@ -98,7 +98,7 @@ mod tests {
     use super::*;
     use crate::manifests::{ManifestFile, ManifestPackage};
     use releasaurus_config::release_type::{HelmConfig, ReleaseType};
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
     use semver::Version;
     use std::path::Path;
 

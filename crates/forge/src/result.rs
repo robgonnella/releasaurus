@@ -18,9 +18,6 @@ pub enum Error {
     #[error("Invalid config: {0}")]
     InvalidConfig(String),
 
-    #[error("config error: {0}")]
-    ConfigError(#[from] releasaurus_config::Error),
-
     #[error("Git operation failed: {0}")]
     GitError(#[from] git2::Error),
 
@@ -36,10 +33,6 @@ pub enum Error {
 
     #[error("API rate limit exceeded")]
     RateLimitExceeded,
-
-    // Version/parsing errors - automatic conversions via #[from]
-    #[error("Invalid version format: {0}")]
-    InvalidVersion(#[from] semver::Error),
 
     // Gitlab errors
     #[error("gitlab error: {0}")]
@@ -298,9 +291,7 @@ mod tests {
 
     #[test]
     fn test_from_conversions() {
-        let semver_err = semver::Version::parse("invalid");
-        assert!(semver_err.is_err());
-        let err: Error = semver_err.unwrap_err().into();
-        assert!(matches!(err, Error::InvalidVersion(_)));
+        let err: Error = url::Url::parse("invalid").unwrap_err().into();
+        assert!(matches!(err, Error::UrlError(_)));
     }
 }

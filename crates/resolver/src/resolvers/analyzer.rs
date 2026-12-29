@@ -16,7 +16,7 @@ use releasaurus_config::{
         VersioningConfig,
     },
 };
-use releasaurus_forge::link::LinkStyle;
+use releasaurus_types::LinkStyle;
 use url::Url;
 
 /// Parameters for building an analyzer configuration.

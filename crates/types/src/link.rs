@@ -9,9 +9,8 @@
 //! - the sha compare link targets the release commit instead, so it is
 //!   valid while the release PR is still open and is shown in the PR body
 //!   in place of the tag compare link.
+use crate::Result;
 use url::Url;
-
-use crate::result::Result;
 
 /// How a forge encodes refs into its release and compare web links.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

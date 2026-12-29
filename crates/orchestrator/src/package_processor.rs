@@ -19,11 +19,11 @@ use releasaurus_analyzer::Analyzer;
 use releasaurus_forge::{
     manager::ForgeManager,
     request::{
-        CreatePrRequest, CreateReleaseBranchRequest, FileChange,
-        FileUpdateType, ForgeCommit, GetPrRequest, PullRequest, Tag,
+        CreatePrRequest, CreateReleaseBranchRequest, GetPrRequest, PullRequest,
     },
 };
 use releasaurus_resolver::{ResolvedConfig, ResolvedPackage};
+use releasaurus_types::{FileChange, FileUpdateType, ForgeCommit, Tag};
 use releasaurus_updater::{
     dispatch::Updater, manager::UpdateManager, package::ManifestTarget,
 };

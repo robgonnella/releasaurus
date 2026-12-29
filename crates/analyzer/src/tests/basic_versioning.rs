@@ -10,10 +10,7 @@
 
 use crate::{Analyzer, config::AnalyzerConfig};
 use releasaurus_config::versioning::NAMED_PARSERS;
-use releasaurus_forge::{
-    link::LinkStyle,
-    request::{ForgeCommit, Tag, TagVersion},
-};
+use releasaurus_types::{ForgeCommit, LinkStyle, Tag, TagVersion};
 use semver::Version as SemVer;
 use url::Url;
 

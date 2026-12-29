@@ -18,7 +18,7 @@ use releasaurus_config::{
         DEFAULT_FEAT_ALWAYS_INCREMENT_MINOR,
     },
 };
-use releasaurus_forge::request::{Tag, TagVersion};
+use releasaurus_types::{Tag, TagVersion};
 use semver::{BuildMetadata, Version};
 
 const CUSTOM_MAJOR_TYPE: &str = "releasaurus-custom-major";

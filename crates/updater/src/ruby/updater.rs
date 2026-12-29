@@ -6,7 +6,7 @@ use crate::{
     traits::FileUpdater,
 };
 use releasaurus_config::release_type::ReleaseType;
-use releasaurus_forge::request::FileChange;
+use releasaurus_types::FileChange;
 
 /// Ruby package updater for Gem and Bundler projects.
 pub struct RubyUpdater {
@@ -44,7 +44,7 @@ impl FileUpdater for RubyUpdater {
 mod tests {
     use super::*;
     use crate::manifests::{ManifestFile, ManifestPackage};
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
     use std::path::Path;
 
     #[test]

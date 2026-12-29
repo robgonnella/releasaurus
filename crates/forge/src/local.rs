@@ -4,13 +4,11 @@ use crate::{
         AZURE_DEVOPS_CONFIG_DIR, FORGEJO_CONFIG_DIR, GITEA_CONFIG_DIR,
         GITHUB_CONFIG_DIR, GITLAB_CONFIG_DIR, RepoUrl,
     },
-    link::LinkStyle,
     request::{
-        Commit, CreatePrRequest, CreateReleaseRequest, ForgeCommit,
-        ForgeCommitPR, GetFileContentRequest, GetPrRequest, PrLabelsRequest,
-        PullRequest, ReleaseByTagResponse, ResolvedCreateCommitRequest,
-        ResolvedCreateReleaseBranchRequest, ResolvedFileChange, Tag,
-        TagResponse, TagVersion, UpdatePrRequest,
+        Commit, CreatePrRequest, CreateReleaseRequest, GetFileContentRequest,
+        GetPrRequest, PrLabelsRequest, PullRequest, ReleaseByTagResponse,
+        ResolvedCreateCommitRequest, ResolvedCreateReleaseBranchRequest,
+        ResolvedFileChange, TagResponse, UpdatePrRequest,
     },
     result::{Error, Result},
     traits::Forge,
@@ -25,6 +23,9 @@ use releasaurus_config::{
         DEFAULT_COMMIT_SEARCH_DEPTH, DEFAULT_TAG_SEARCH_DEPTH, GitUserConfig,
     },
     versioning::VersionType,
+};
+use releasaurus_types::{
+    ForgeCommit, ForgeCommitPR, LinkStyle, Tag, TagVersion,
 };
 use secrecy::{ExposeSecret, SecretString};
 use std::{

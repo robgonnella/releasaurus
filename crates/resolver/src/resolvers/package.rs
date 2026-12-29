@@ -24,7 +24,7 @@ use releasaurus_config::{
         COUNTER_SUFFIX, DEFAULT_VERSION_TYPE, VersionType, VersioningConfig,
     },
 };
-use releasaurus_forge::link::LinkStyle;
+use releasaurus_types::LinkStyle;
 use url::Url;
 
 pub struct PackageResolverParams<'a> {

@@ -4,7 +4,7 @@ use crate::{
     result::Result,
     traits::FileUpdater,
 };
-use releasaurus_forge::request::{FileChange, FileUpdateType};
+use releasaurus_types::{FileChange, FileUpdateType};
 use serde_json::{Value, json};
 
 /// Handles package-lock.json file parsing and version updates for Node.js packages.
@@ -123,7 +123,7 @@ mod tests {
     use super::*;
     use crate::manifests::{ManifestFile, ManifestPackage};
     use releasaurus_config::release_type::ReleaseType;
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
     use std::path::Path;
 
     #[test]

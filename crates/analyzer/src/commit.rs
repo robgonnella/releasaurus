@@ -1,7 +1,7 @@
 use crate::{config::AnalyzerConfig, group::GroupParser};
 use derive_builder::Builder;
 use git_conventional::Commit as ConventionalCommit;
-use releasaurus_forge::request::{ForgeCommit, ForgeCommitPR};
+use releasaurus_types::{ForgeCommit, ForgeCommitPR};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
@@ -175,7 +175,7 @@ fn trim_to_cow(s: &str) -> Cow<'_, str> {
 mod tests {
     use super::*;
     use releasaurus_config::versioning::{Group, NAMED_PARSERS};
-    use releasaurus_forge::request::ForgeCommitBuilder;
+    use releasaurus_types::ForgeCommitBuilder;
 
     #[test]
     fn test_parse_conventional_feat_commit() {

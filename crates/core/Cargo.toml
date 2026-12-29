@@ -17,6 +17,7 @@ releasaurus-config = { path = "../config", version = "1.4.2" }
 releasaurus-forge = { path = "../forge", version = "1.4.2" }
 releasaurus-orchestrator = { path = "../orchestrator", version = "1.4.2" }
 releasaurus-resolver = { path = "../resolver", version = "1.4.2" }
+releasaurus-types = { path = "../types", version = "1.4.2" }
 releasaurus-updater = { path = "../updater", version = "1.4.2" }
 
 [dev-dependencies]

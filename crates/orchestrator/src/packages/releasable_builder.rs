@@ -73,7 +73,7 @@ mod tests {
         defaults::DEFAULT_COMMIT_AND_PR_TITLE_TEMPLATE,
         release_type::ReleaseType,
     };
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
 
     use super::*;
     use std::path::PathBuf;

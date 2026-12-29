@@ -1,4 +1,4 @@
-use releasaurus_forge::request::{FileChange, Tag};
+use releasaurus_types::{FileChange, Tag};
 
 /// Represents a fully analyzed and updated package ready for PR creation.
 /// Includes next tag and list of file changes to include in PR

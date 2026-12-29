@@ -3,7 +3,7 @@ use crate::{
     traits::FileUpdater,
 };
 use regex::Regex;
-use releasaurus_forge::request::FileChange;
+use releasaurus_types::FileChange;
 use std::sync::LazyLock;
 
 /// Gradle-specific version regex that only matches the project `version`
@@ -56,7 +56,7 @@ mod tests {
     use crate::manifests::{ManifestFile, ManifestPackage};
     use chrono::{TimeZone, Utc};
     use releasaurus_config::release_type::ReleaseType;
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
     use semver::Version;
     use std::path::Path;
 

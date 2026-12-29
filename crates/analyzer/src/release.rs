@@ -1,7 +1,7 @@
 //! Data types for releases, tags, and commits.
 use crate::commit::Commit;
 use releasaurus_config::versioning::VersionType;
-use releasaurus_forge::request::{Tag, TagVersion};
+use releasaurus_types::{Tag, TagVersion};
 use serde::{Deserialize, Serialize, ser::SerializeStruct};
 use std::str::FromStr;
 

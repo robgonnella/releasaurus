@@ -4,7 +4,7 @@ use crate::{
     version_strategy::{context::Context, traits::VersionStrategy},
 };
 use releasaurus_config::prerelease::PrereleaseStrategy;
-use releasaurus_forge::request::TagVersion;
+use releasaurus_types::TagVersion;
 use semver::Version;
 
 /// Strategy for versioned prerelease versions (e.g., alpha.1, alpha.2).

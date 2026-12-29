@@ -20,7 +20,7 @@ use crate::{
         factory::VersionStrategyFactory,
     },
 };
-use releasaurus_forge::request::{ForgeCommit, Tag};
+use releasaurus_types::{ForgeCommit, Tag};
 
 pub use result::Error;
 

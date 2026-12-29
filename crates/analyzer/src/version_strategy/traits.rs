@@ -1,4 +1,4 @@
-use releasaurus_forge::request::TagVersion;
+use releasaurus_types::TagVersion;
 
 use crate::{result::Result, version_strategy::context::Context};
 

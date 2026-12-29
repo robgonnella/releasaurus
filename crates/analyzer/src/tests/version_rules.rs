@@ -11,7 +11,7 @@
 use crate::{Analyzer, config::AnalyzerConfig};
 use regex::Regex;
 use releasaurus_config::versioning::{Group, NAMED_PARSERS};
-use releasaurus_forge::request::{ForgeCommit, Tag, TagVersion};
+use releasaurus_types::{ForgeCommit, Tag, TagVersion};
 use semver::Version as SemVer;
 
 /// `custom_major_increment_regex` does not only bump the version - a commit

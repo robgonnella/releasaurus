@@ -20,9 +20,9 @@ use releasaurus_forge::{
     config_loader::load_config,
     local::LocalRepo,
     manager::{ForgeManager, ForgeOptions},
-    request::FileChange,
 };
 use releasaurus_resolver::Resolver;
+use releasaurus_types::FileChange;
 use std::{collections::HashMap, rc::Rc};
 use tempfile::TempDir;
 use url::Url;

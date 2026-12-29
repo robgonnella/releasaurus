@@ -9,7 +9,7 @@ use crate::{
     traits::FileUpdater,
 };
 use releasaurus_config::release_type::ReleaseType;
-use releasaurus_forge::request::FileChange;
+use releasaurus_types::FileChange;
 
 /// Java package updater supporting Maven and Gradle projects.
 pub struct JavaUpdater {
@@ -50,7 +50,7 @@ mod tests {
     use super::*;
     use crate::manifests::{ManifestFile, ManifestPackage};
     use releasaurus_config::release_type::ReleaseType;
-    use releasaurus_forge::request::{Tag, TagVersion};
+    use releasaurus_types::{Tag, TagVersion};
     use std::path::Path;
 
     #[test]

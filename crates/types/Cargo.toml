@@ -1,0 +1,25 @@
+[package]
+name = "releasaurus-types"
+version = "1.4.2"
+edition.workspace = true
+rust-version = "1.94.1"
+description = "Shared domain types for the Releasaurus release automation libraries"
+readme = "README.md"
+homepage.workspace = true
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories = ["development-tools"]
+
+[dependencies]
+async-trait.workspace = true
+chrono.workspace = true
+derive_builder.workspace = true
+releasaurus-config = { path = "../config", version = "1.4.2" }
+semver.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+url.workspace = true
+
+[lints.rust]
+unnameable_types = "deny"
