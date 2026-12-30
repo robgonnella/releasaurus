@@ -411,17 +411,14 @@ impl Orchestrator {
             );
 
             // Built per group inside the loop: every group commits to the
-            // same base branch, so a bundle read before the previous
+            // same base branch, so changes read before the previous
             // commit landed would revert it.
-            let bundle = self
-                .package_processor
-                .release_pr_bundle(release_branch.clone(), &group)
-                .await?;
+            let file_changes =
+                self.package_processor.manifest_file_changes(&group).await?;
 
             // One commit per branch group now, so the message names every
             // package it bumps rather than a single one.
-            let bumped = bundle
-                .packages
+            let bumped = group
                 .iter()
                 .map(|pkg| format!("{} {}", pkg.name, pkg.tag.version))
                 .collect::<Vec<_>>()
@@ -429,7 +426,7 @@ impl Orchestrator {
 
             let req = CreateCommitRequest {
                 target_branch: self.config.base_branch.to_string(),
-                file_changes: bundle.file_changes,
+                file_changes,
                 message: format!(
                     "chore({}): bump patch version {bumped}",
                     self.config.base_branch

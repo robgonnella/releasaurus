@@ -13,6 +13,7 @@ use crate::result::Error;
 use releasaurus_config::{
     Config,
     package::{PackageConfig, PackageConfigBuilder},
+    release_type::ReleaseType,
     repository::RepositoryConfig,
     versioning::VersioningConfig,
 };
@@ -277,7 +278,10 @@ async fn create_releases_triggers_auto_start_next() {
 
     mock_forge.expect_get_commits().returning(|_, _| Ok(vec![]));
 
-    mock_forge.expect_get_file_content().returning(|_| Ok(None));
+    mock_forge.expect_get_file_content().returning(|req| {
+        Ok((req.path == "package.json")
+            .then(|| r#"{"name":"test-pkg","version":"1.0.0"}"#.into()))
+    });
 
     mock_forge.expect_create_commit().times(1).returning(|_| {
         Ok(Commit {
@@ -296,6 +300,7 @@ async fn create_releases_triggers_auto_start_next() {
             PackageConfigBuilder::default()
                 .name(TEST_PKG_NAME)
                 .path(".")
+                .release_type(ReleaseType::Node)
                 .versioning(versioning)
                 .build()
                 .unwrap(),
