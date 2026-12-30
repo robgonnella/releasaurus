@@ -25,6 +25,9 @@ pub enum Error {
     #[error("Git operation failed: {0}")]
     GitOther(String),
 
+    #[error("Push of '{reference}' was rejected: {reason}")]
+    PushRejected { reference: String, reason: String },
+
     // Network/API errors
     #[error("Network request failed: {0}")]
     NetworkError(String),
