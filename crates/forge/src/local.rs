@@ -93,6 +93,33 @@ fn push_ref(
     Ok(pushed?)
 }
 
+/// Tell the user how to remove a commit whose push failed. It is never
+/// removed for them, because that would rewrite their branch.
+fn log_unpushed_commit(err: &Error, branch: &str, sha: &str, parent: &str) {
+    let undo = format!(
+        "    git show --stat {sha}\n    git reset --keep {parent}\n\n\
+         `git show` lists what will be removed, including anything you had \
+         staged. A fresh clone needs no cleanup."
+    );
+
+    if matches!(err, Error::PushRejected { .. }) {
+        log::error!(
+            "commit {sha} was not pushed and is still on your local \
+             '{branch}'. Remove it before running again in this checkout:\
+             \n\n{undo}"
+        );
+    } else {
+        // The connection can fail after the server accepted the commit.
+        log::error!(
+            "commit {sha} is on your local '{branch}', but may not have been \
+             pushed. Before running again in this checkout, check whether \
+             the server has it:\n\n    git fetch\n    \
+             git branch -r --contains {sha}\n\n\
+             If no branch is listed, remove the commit:\n\n{undo}"
+        );
+    }
+}
+
 pub struct Remote {
     pub forge: Arc<dyn Forge>,
     pub token: SecretString,
@@ -716,9 +743,21 @@ impl Forge for LocalRepo {
             // anywhere else the push sends nothing and still succeeds.
             self.require_checked_out(&req.target_branch).await?;
 
+            let parent = self.repo.lock().await.head()?.peel_to_commit()?.id();
             let commit =
                 self.local_commit(&req.message, &req.file_changes).await?;
-            self.push_branch(&req.target_branch, false).await?;
+
+            if let Err(err) = self.push_branch(&req.target_branch, false).await
+            {
+                log_unpushed_commit(
+                    &err,
+                    &req.target_branch,
+                    &commit.sha,
+                    &parent.to_string(),
+                );
+                return Err(err);
+            }
+
             Ok(commit)
         } else {
             log::warn!("local_mode: would create commit: req: {:#?}", req);
@@ -1666,6 +1705,64 @@ mod tests {
             .unwrap();
 
         assert_eq!(branch_oid(&bare, &base_branch).to_string(), commit.sha);
+    }
+
+    #[tokio::test]
+    async fn create_commit_keeps_the_commit_when_the_push_is_refused() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let parent = add_commit(&repo, "initial commit");
+        let default_branch = current_branch_name(&repo);
+        create_branch(&repo, "develop", &default_branch).unwrap();
+        switch_branch(&repo, "develop").unwrap();
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+        // Git can't store both `develop` and `develop/existing`, so the push
+        // of `develop` is refused.
+        create_branch(&bare, "develop/existing", &current_branch_name(&bare))
+            .unwrap();
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        let err = forge
+            .create_commit(ResolvedCreateCommitRequest {
+                target_branch: "develop".into(),
+                message: "chore: release".into(),
+                file_changes: vec![changelog_change()],
+            })
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, Error::PushRejected { .. }), "got: {err:?}");
+        let head = repo.head().unwrap().peel_to_commit().unwrap();
+        assert_eq!(head.message().unwrap(), "chore: release");
+        assert_eq!(head.parent_id(0).unwrap(), parent);
+    }
+
+    #[tokio::test]
+    async fn create_commit_keeps_the_commit_when_remote_is_unreachable() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let parent = add_commit(&repo, "initial commit");
+        let base_branch = current_branch_name(&repo);
+        let remote = test_remote(MockForge::new());
+        redirect_remote(&repo, &remote, &dir.path().join("missing"));
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        let err = forge
+            .create_commit(ResolvedCreateCommitRequest {
+                target_branch: base_branch,
+                message: "chore: release".into(),
+                file_changes: vec![changelog_change()],
+            })
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, Error::GitError(_)), "got: {err:?}");
+        let head = repo.head().unwrap().peel_to_commit().unwrap();
+        assert_eq!(head.message().unwrap(), "chore: release");
+        assert_eq!(head.parent_id(0).unwrap(), parent);
     }
 
     #[tokio::test]
