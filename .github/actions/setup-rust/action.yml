@@ -23,9 +23,15 @@ runs:
   steps:
     - uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
-        cache: ${{ inputs.cache-policy != 'disable' }}
-        cache-save-if: ${{ inputs.cache-policy == 'pull-push' }}
-        cache-shared-key: ${{ inputs.cache-shared-key }}
+        cache: false
+    # v2.9.1 and older drop hyphenated crates built by cargo 1.100+.
+    # v2.9.3 drops week-old crates when Cargo.lock changes (rust-cache#408).
+    - uses: Swatinem/rust-cache@v2.9.2
+      if: inputs.cache-policy != 'disable'
+      with:
+        prefix-key: v1-rust
+        shared-key: ${{ inputs.cache-shared-key }}
+        save-if: ${{ inputs.cache-policy == 'pull-push' }}
     - name: install cargo-binstall
       if: inputs.machete == 'true' || inputs.cross == 'true'
       shell: bash
