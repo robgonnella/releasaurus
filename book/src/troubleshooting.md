@@ -70,6 +70,38 @@ first to tag it, then `release-pr`. In CI, always order the two commands
 `release` → `release-pr` in a single job — see
 [CI/CD Integration](./ci-cd-integration.md).
 
+## "repository path ... is not owned by current user"
+
+In [hybrid mode](./commands.md#hybrid-mode-local-git--remote-forge),
+Releasaurus only opens a checkout that belongs to the user it runs as. In
+a container that is often `root`, while the checkout belongs to someone
+else.
+
+- **With `docker run`:** run as the owner of the checkout by adding
+  `--user "$(id -u):$(id -g)"`.
+- **In a CI job that runs inside the `-alpine` image:** mark the checkout
+  as safe before running Releasaurus, from the root of the checkout:
+
+  ```bash
+  git config --global --add safe.directory "$PWD"
+  ```
+
+- **With the GitHub, Gitea, and Forgejo action:** use v1.5.0 or later,
+  which does this for you.
+
+## "cannot locate local branch" or "refs/heads/HEAD not found"
+
+Hybrid mode needs the base branch checked out as a local branch, but some
+CI systems check out a commit instead. Switch to the branch before running
+Releasaurus:
+
+```bash
+git switch -C main origin/main
+```
+
+See [CI/CD Integration](./ci-cd-integration.md) for complete GitLab and
+Azure examples.
+
 ## Getting Help
 
 When opening an issue, include: debug output (with secrets removed), your

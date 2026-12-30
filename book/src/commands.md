@@ -291,8 +291,13 @@ releasaurus release-pr \
 > **CI fetch depth:** in hybrid mode the local checkout must include full
 > history and all tags back to the previous release. Most CI systems
 > shallow-clone by default — set `fetch-depth: 0` (GitHub/Gitea Actions)
-> or `GIT_DEPTH: 0` (GitLab CI), or run `git fetch --unshallow`. See
+> or `GIT_DEPTH: 0` (GitLab CI), or run `git fetch --unshallow`. The
+> `-alpine` Docker image includes `git` for this. See
 > [CI/CD Integration](./ci-cd-integration.md) for per-platform setup.
+
+> **Local branch:** the base branch must be checked out as a local branch.
+> Some CI systems, such as GitLab, check out a commit instead, so run
+> `git switch` first.
 
 ## Configuration Overrides
 

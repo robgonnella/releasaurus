@@ -48,6 +48,22 @@ docker pull rgonnella/releasaurus:latest
 docker run --rm rgonnella/releasaurus:latest --help
 ```
 
+Each release publishes two images:
+
+| Tag             | Contains                       | Use it for                                   |
+| --------------- | ------------------------------ | -------------------------------------------- |
+| `vX.X.X`        | Only the `releasaurus` binary  | `docker run`                                 |
+| `vX.X.X-alpine` | The binary, a shell, and `git` | CI systems that run your script in the image |
+
+`latest` is the plain image and may be a prerelease. There is no
+`latest-alpine` tag, so pin a version to use the Alpine image. Pinning is
+a good idea in CI with either image.
+
+The Alpine image includes `git` from v1.5.0, for any git commands in your
+own scripts. Releasaurus doesn't need it, so
+[hybrid mode](./commands.md#hybrid-mode-local-git--remote-forge) works
+with both images.
+
 You can also download a binary directly from the
 [releases page](https://github.com/robgonnella/releasaurus/releases), or
 build from source — see [Contributing](./contributing.md). Confirm the
