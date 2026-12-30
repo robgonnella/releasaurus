@@ -28,6 +28,16 @@ pub enum Error {
     #[error("Push of '{reference}' was rejected: {reason}")]
     PushRejected { reference: String, reason: String },
 
+    #[error(
+        "'{branch}' must be checked out, but HEAD is detached: run `git switch -C {branch} origin/{branch}` first"
+    )]
+    DetachedHead { branch: String },
+
+    #[error(
+        "'{branch}' must be checked out, but '{current}' is: run `git switch {branch}` first"
+    )]
+    WrongBranch { branch: String, current: String },
+
     // Network/API errors
     #[error("Network request failed: {0}")]
     NetworkError(String),

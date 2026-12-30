@@ -89,10 +89,12 @@ else.
 - **With the GitHub, Gitea, and Forgejo action:** use v1.5.0 or later,
   which does this for you.
 
-## "cannot locate local branch" or "refs/heads/HEAD not found"
+## "cannot locate local branch" or "... must be checked out"
 
 Hybrid mode needs the base branch checked out as a local branch, but some
-CI systems check out a commit instead. Switch to the branch before running
+CI systems check out a commit instead. `release-direct`, `start-next`, and
+`auto_start_next` commit to the base branch, so they also stop if you are
+on a different branch. Switch to the base branch before running
 Releasaurus:
 
 ```bash
