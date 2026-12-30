@@ -15,7 +15,7 @@ use crate::{
 };
 use async_trait::async_trait;
 use git2::{
-    BranchType, Commit as Git2Commit, Oid, RemoteCallbacks, Sort,
+    BranchType, Commit as Git2Commit, Oid, PushOptions, RemoteCallbacks, Sort,
     StatusOptions, TreeWalkMode,
 };
 use releasaurus_config::{
@@ -35,16 +35,62 @@ use std::{
 use tokio::{fs, sync::Mutex};
 use url::Url;
 
-/// Create Git authentication callbacks for token-based HTTPS auth.
+/// Push a single refspec to `url`, failing if the server refuses it.
+///
 /// Uses "git" as a fixed username placeholder — all supported forges
-/// (GitHub, GitLab, Gitea) authenticate solely via the token/password
-/// and ignore the username field.
-fn get_auth_callbacks<'r>(token: String) -> RemoteCallbacks<'r> {
-    let mut callbacks = git2::RemoteCallbacks::new();
-    callbacks.credentials(move |_url, _username, _allowed| {
-        git2::Cred::userpass_plaintext("git", &token)
+/// authenticate solely via the token/password and ignore the username.
+fn push_ref(
+    repo: &git2::Repository,
+    url: &str,
+    token: &SecretString,
+    ref_spec: &str,
+) -> Result<()> {
+    let mut rejection = None;
+    let mut server_output = Vec::new();
+
+    let mut callbacks = RemoteCallbacks::new();
+    callbacks.credentials(|_url, _username, _allowed| {
+        git2::Cred::userpass_plaintext("git", token.expose_secret())
     });
-    callbacks
+    // libgit2 reports a refused ref only here: the push itself succeeds.
+    callbacks.push_update_reference(|reference, status| {
+        if let Some(reason) = status {
+            rejection = Some(Error::PushRejected {
+                reference: reference.to_string(),
+                reason: reason.to_string(),
+            });
+        }
+        Ok(())
+    });
+    callbacks.sideband_progress(|output| {
+        server_output.extend_from_slice(output);
+        true
+    });
+
+    let mut push_opts = PushOptions::new();
+    push_opts.remote_callbacks(callbacks);
+
+    let pushed = repo
+        .remote_anonymous(url)?
+        .push(&[ref_spec], Some(&mut push_opts));
+    drop(push_opts);
+
+    if let Some(rejection) = rejection {
+        // The reason can be as short as "pre-receive hook declined", with
+        // the explanation only in the server's output.
+        if !server_output.is_empty() {
+            log::warn!(
+                "server output: {}",
+                String::from_utf8_lossy(&server_output).trim()
+            );
+        }
+        if let Err(err) = pushed {
+            log::debug!("push also failed: {err}");
+        }
+        return Err(rejection);
+    }
+
+    Ok(pushed?)
 }
 
 pub struct Remote {
@@ -64,8 +110,6 @@ pub struct LocalRepo {
     commit_search_depth: usize,
     tag_search_depth: usize,
     git_user: Option<GitUserConfig>,
-    // only used in testing
-    push_targets_disabled: bool,
 }
 
 impl LocalRepo {
@@ -138,13 +182,7 @@ impl LocalRepo {
             commit_search_depth: DEFAULT_COMMIT_SEARCH_DEPTH,
             tag_search_depth: DEFAULT_TAG_SEARCH_DEPTH,
             git_user: None,
-            push_targets_disabled: false,
         })
-    }
-
-    #[cfg(test)]
-    pub(crate) fn disable_push_targets(&mut self) {
-        self.push_targets_disabled = true
     }
 
     async fn get_current_branch(&self) -> Result<String> {
@@ -291,14 +329,6 @@ impl LocalRepo {
         if let Some(remote) = self.remote.as_ref() {
             log::info!("pushing branch {branch}");
             let repo = self.repo.lock().await;
-            let token = remote.token.expose_secret().to_string();
-            let callbacks = get_auth_callbacks(token);
-            let mut push_opts = git2::PushOptions::default();
-            push_opts.remote_callbacks(callbacks);
-
-            let mut git_remote =
-                repo.remote_anonymous(&remote.url.to_string())?;
-
             let mut ref_spec = format!("refs/heads/{branch}");
 
             if force {
@@ -306,9 +336,7 @@ impl LocalRepo {
                 ref_spec = format!("+{ref_spec}");
             }
 
-            if !self.push_targets_disabled {
-                git_remote.push(&[ref_spec], Some(&mut push_opts))?;
-            }
+            push_ref(&repo, &remote.url.to_string(), &remote.token, &ref_spec)?;
         } else {
             log::warn!("no remote configured: skipping branch push")
         }
@@ -336,16 +364,8 @@ impl LocalRepo {
     async fn push_tag(&self, tag: &str) -> Result<()> {
         if let Some(remote) = self.remote.as_ref() {
             let repo = self.repo.lock().await;
-            let token = remote.token.expose_secret().to_string();
-            let callbacks = get_auth_callbacks(token);
-            let mut push_opts = git2::PushOptions::default();
-            push_opts.remote_callbacks(callbacks);
-            let mut git_remote =
-                repo.remote_anonymous(&remote.url.to_string())?;
             let ref_spec = format!("refs/tags/{tag}");
-            if !self.push_targets_disabled {
-                git_remote.push(&[ref_spec], Some(&mut push_opts))?;
-            }
+            push_ref(&repo, &remote.url.to_string(), &remote.token, &ref_spec)?;
         } else {
             log::warn!("no remote configured: skipping tag push")
         }
@@ -659,8 +679,14 @@ impl Forge for LocalRepo {
             self.switch_branch(&req.release_branch).await?;
             let commit =
                 self.local_commit(&req.message, &req.file_changes).await?;
-            self.push_branch(&req.release_branch, true).await?;
-            self.switch_branch(&current_branch).await?;
+            let pushed = self.push_branch(&req.release_branch, true).await;
+            // Switch back even if the push failed: later runs read HEAD.
+            let switched = self.switch_branch(&current_branch).await;
+            if let (Err(_), Err(err)) = (&pushed, &switched) {
+                log::error!("failed to switch back to {current_branch}: {err}");
+            }
+            pushed?;
+            switched?;
             Ok(commit)
         } else {
             log::warn!("local_mode: would create branch: req: {:#?}", req);
@@ -686,8 +712,18 @@ impl Forge for LocalRepo {
     async fn tag_commit(&self, tag_name: &str, sha: &str) -> Result<()> {
         if self.remote.is_some() {
             self.local_tag_commit(tag_name, sha).await?;
-            self.push_tag(tag_name).await?;
-            Ok(())
+            let pushed = self.push_tag(tag_name).await;
+            // A re-run that finds the tag skips the push and publishes.
+            if pushed.is_err()
+                && let Err(err) = self.repo.lock().await.tag_delete(tag_name)
+            {
+                log::error!(
+                    "failed to delete local tag {tag_name}: {err}: run \
+                     `git tag -d {tag_name}` before trying again, or the \
+                     release will be published without pushing the tag"
+                );
+            }
+            pushed
         } else {
             log::warn!(
                 "local_mode: would tag commit: \
@@ -846,6 +882,46 @@ mod tests {
     fn tag_oid(repo: &git2::Repository, name: &str, oid: git2::Oid) {
         let obj = repo.find_object(oid, None).unwrap();
         repo.tag_lightweight(name, &obj, false).unwrap();
+    }
+
+    fn test_remote(forge: MockForge) -> Remote {
+        Remote {
+            forge: Arc::new(forge),
+            token: SecretString::from("token"),
+            url: RepoUrl {
+                host: "host".into(),
+                name: "test-repo".into(),
+                owner: "test".into(),
+                path: "test/test-repo".into(),
+                port: None,
+                scheme: Scheme::Http,
+                token: None,
+            },
+        }
+    }
+
+    /// Makes `repo` reach `path` whenever it connects to `remote`.
+    fn redirect_remote(repo: &git2::Repository, remote: &Remote, path: &Path) {
+        repo.config()
+            .unwrap()
+            .set_str(
+                &format!("url.{}.insteadOf", path.display()),
+                &remote.url.to_string(),
+            )
+            .unwrap();
+    }
+
+    /// Creates a bare repository with one commit for `repo` to push to
+    /// whenever it connects to `remote`.
+    fn init_bare_remote(
+        repo: &git2::Repository,
+        remote: &Remote,
+    ) -> (TempDir, git2::Repository) {
+        let dir = TempDir::new().unwrap();
+        let bare = git2::Repository::init_bare(dir.path()).unwrap();
+        add_commit(&bare, "remote commit");
+        redirect_remote(repo, remote, dir.path());
+        (dir, bare)
     }
 
     fn current_branch_name(repo: &git2::Repository) -> String {
@@ -1413,23 +1489,11 @@ mod tests {
         switch_branch(&repo, test_branch).unwrap();
         add_commit(&repo, "fix: test commit");
 
-        let remote = Remote {
-            forge: Arc::new(MockForge::new()),
-            token: SecretString::from("token"),
-            url: RepoUrl {
-                host: "host".into(),
-                name: "test-repo".into(),
-                owner: "test".into(),
-                path: "test/test-repo".into(),
-                port: None,
-                scheme: Scheme::Http,
-                token: None,
-            },
-        };
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
 
-        let mut local_forge =
+        let local_forge =
             LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
-        local_forge.disable_push_targets();
 
         local_forge
             .create_release_branch(ResolvedCreateReleaseBranchRequest {
@@ -1450,6 +1514,157 @@ mod tests {
         let repo = git2::Repository::open(dir.path()).unwrap();
         let current_branch = current_branch_name(&repo);
         assert_eq!(current_branch, test_branch);
+        assert!(bare.find_reference("refs/heads/release-main").is_ok());
+    }
+
+    #[tokio::test]
+    async fn create_release_branch_returns_to_starting_branch_when_refused() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        add_commit(&repo, "initial commit");
+        let base_branch = current_branch_name(&repo);
+        create_branch(&repo, "test", &base_branch).unwrap();
+        switch_branch(&repo, "test").unwrap();
+
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+        // Git can't store both `release-main` and `release-main/existing`, so
+        // the push of `release-main` is refused.
+        create_branch(
+            &bare,
+            "release-main/existing",
+            &current_branch_name(&bare),
+        )
+        .unwrap();
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        let err = forge
+            .create_release_branch(ResolvedCreateReleaseBranchRequest {
+                base_branch,
+                release_branch: "release-main".into(),
+                message: "chore(main): release test".into(),
+                file_changes: vec![ResolvedFileChange {
+                    full_content: "content".into(),
+                    repo_path: "CHANGELOG.md".into(),
+                    action: ResolvedFileChangeAction::Update,
+                }],
+            })
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, Error::PushRejected { .. }), "got: {err:?}");
+        assert_eq!(current_branch_name(&repo), "test");
+    }
+
+    #[test]
+    fn push_ref_reports_the_refused_reference_and_reason() {
+        let source_dir = TempDir::new().unwrap();
+        let source = git2::Repository::init_bare(source_dir.path()).unwrap();
+        let oid = add_commit(&source, "initial commit");
+        tag_oid(&source, "v1.0.0", oid);
+
+        let target_dir = TempDir::new().unwrap();
+        let target = git2::Repository::init_bare(target_dir.path()).unwrap();
+        let oid = add_commit(&target, "remote commit");
+        // Git can't store both `v1.0.0` and `v1.0.0/existing`, so
+        // the push of `v1.0.0` is refused.
+        tag_oid(&target, "v1.0.0/existing", oid);
+
+        let err = push_ref(
+            &source,
+            target_dir.path().to_str().unwrap(),
+            &SecretString::from("token"),
+            "+refs/tags/v1.0.0",
+        )
+        .unwrap_err();
+
+        let Error::PushRejected { reference, reason } = err else {
+            panic!("expected PushRejected, got: {err:?}");
+        };
+        assert_eq!(reference, "refs/tags/v1.0.0");
+        assert!(!reason.is_empty());
+    }
+
+    #[tokio::test]
+    async fn tag_commit_pushes_the_tag() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let oid = add_commit(&repo, "initial commit");
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        forge.tag_commit("v1.0.0", &oid.to_string()).await.unwrap();
+
+        let tag = forge.get_tag("v1.0.0").await.unwrap().unwrap();
+        assert_eq!(tag.sha, oid.to_string());
+        let pushed = bare.find_reference("refs/tags/v1.0.0").unwrap();
+        assert_eq!(pushed.peel_to_commit().unwrap().id(), oid);
+    }
+
+    #[tokio::test]
+    async fn tag_commit_removes_the_local_tag_when_refused() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let oid = add_commit(&repo, "initial commit");
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+        // Git can't store both `v1.0.0` and `v1.0.0/existing`, so
+        // the push of `v1.0.0` is refused.
+        let bare_head = bare.head().unwrap().target().unwrap();
+        tag_oid(&bare, "v1.0.0/existing", bare_head);
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        let err = forge
+            .tag_commit("v1.0.0", &oid.to_string())
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, Error::PushRejected { .. }), "got: {err:?}");
+        assert!(forge.get_tag("v1.0.0").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn tag_commit_removes_the_local_tag_when_remote_is_unreachable() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let oid = add_commit(&repo, "initial commit");
+        let remote = test_remote(MockForge::new());
+        redirect_remote(&repo, &remote, &dir.path().join("missing"));
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        let err = forge
+            .tag_commit("v1.0.0", &oid.to_string())
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, Error::GitError(_)), "got: {err:?}");
+        assert!(forge.get_tag("v1.0.0").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn tag_commit_keeps_a_tag_that_already_exists() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let tagged = add_commit(&repo, "initial commit");
+        tag_oid(&repo, "v1.0.0", tagged);
+        let head = add_commit(&repo, "second commit");
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, _bare) = init_bare_remote(&repo, &remote);
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        forge
+            .tag_commit("v1.0.0", &head.to_string())
+            .await
+            .unwrap_err();
+
+        let tag = forge.get_tag("v1.0.0").await.unwrap().unwrap();
+        assert_eq!(tag.sha, tagged.to_string());
     }
 
     #[tokio::test]
@@ -1477,19 +1692,7 @@ mod tests {
         let mut remote_forge = MockForge::new();
         remote_forge.expect_config_dirs().return_const(REMOTE_DIRS);
 
-        let remote = Remote {
-            forge: Arc::new(remote_forge),
-            token: SecretString::from("token"),
-            url: RepoUrl {
-                host: "host".into(),
-                name: "test-repo".into(),
-                owner: "test".into(),
-                path: "test/test-repo".into(),
-                port: None,
-                scheme: Scheme::Http,
-                token: None,
-            },
-        };
+        let remote = test_remote(remote_forge);
 
         let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
 

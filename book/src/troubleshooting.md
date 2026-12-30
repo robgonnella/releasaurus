@@ -102,6 +102,25 @@ git switch -C main origin/main
 See [CI/CD Integration](./ci-cd-integration.md) for complete GitLab and
 Azure examples.
 
+## "Push of ... was rejected"
+
+In hybrid mode, the server refused the branch or tag that Releasaurus
+pushed. The usual causes are branch protection, tag protection, or a push
+rule. The error includes the server's reason, and any further explanation
+from the server is logged just before it.
+
+Allow the token's account to push that branch or tag, then run `release` or
+`release-pr` again.
+
+If you run again in the same checkout, check these first:
+
+- **The base branch was refused:** the checkout still has the release commit
+  that was not pushed. Reset the branch to match the server, or use a fresh
+  clone.
+- **The tag is already on the server:** run `git fetch --tags`.
+- **The tag is in your checkout but not on the server:** versions before
+  v1.5.0 could leave one behind. Delete it with `git tag -d <tag>`.
+
 ## Getting Help
 
 When opening an issue, include: debug output (with secrets removed), your
