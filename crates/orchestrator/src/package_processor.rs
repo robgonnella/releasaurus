@@ -74,8 +74,8 @@ impl PackageProcessor {
         let mut prepared = vec![];
 
         for (name, pkg) in self.config.package_configs.hash().iter() {
-            // This is not added to changelog or tracked anywhere so we can just
-            // use a fake dummy commit to trigger a patch version update
+            // Only triggers a patch bump: `start_next_release` commits the
+            // manifests and leaves the changelog alone.
             let pkg_commit = ForgeCommit {
                 id: "dummy".into(),
                 short_id: "dummy".into(),
@@ -250,6 +250,21 @@ impl PackageProcessor {
         Ok(finalized)
     }
 
+    /// Version bumps for a group's manifests, without the changelog.
+    pub async fn manifest_file_changes(
+        &self,
+        group: &[ReleasablePackage],
+    ) -> Result<Vec<FileChange>> {
+        let changes = UpdateManager::get_file_changes_for_packages(
+            group.iter().map(Into::into).collect(),
+            self.forge.as_ref(),
+            &self.config.base_branch,
+        )
+        .await?;
+
+        Ok(changes)
+    }
+
     /// Everything one release branch needs, with its file changes read
     /// off `base_branch` as it stands right now.
     ///
@@ -262,13 +277,7 @@ impl PackageProcessor {
         release_branch: BranchName,
         group: &[ReleasablePackage],
     ) -> Result<PRBundle> {
-        let package_refs = group.iter().collect::<Vec<&ReleasablePackage>>();
-        let mut file_changes = UpdateManager::get_file_changes_for_packages(
-            package_refs.into_iter().map(Into::into).collect(),
-            self.forge.as_ref(),
-            &self.config.base_branch,
-        )
-        .await?;
+        let mut file_changes = self.manifest_file_changes(group).await?;
 
         for pkg in group.iter() {
             let conf = self.config.package_configs.get(&pkg.name)?;
