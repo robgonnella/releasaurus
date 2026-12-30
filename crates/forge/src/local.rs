@@ -185,23 +185,27 @@ impl LocalRepo {
         })
     }
 
-    /// Name of the checked out branch, or `None` on a detached HEAD.
-    async fn get_current_branch(&self) -> Result<Option<String>> {
+    /// Fails unless `branch` is the checked out branch.
+    async fn require_checked_out(&self, branch: &str) -> Result<()> {
         let repo = self.repo.lock().await;
+
         if repo.head_detached()? {
-            return Ok(None);
+            return Err(Error::DetachedHead {
+                branch: branch.to_string(),
+            });
         }
+
         let head = repo.head()?;
-        let current_branch = head
-            .shorthand()
-            .map_err(|e| {
-                Error::api(format!(
-                    "unable to get current branch for local repo: {}",
-                    e
-                ))
-            })?
-            .to_string();
-        Ok(Some(current_branch))
+        let current = head.shorthand()?;
+
+        if current != branch {
+            return Err(Error::WrongBranch {
+                branch: branch.to_string(),
+                current: current.to_string(),
+            });
+        }
+
+        Ok(())
     }
 
     /// Create new branch from provided base_ref. If the new branch already
@@ -677,11 +681,9 @@ impl Forge for LocalRepo {
         req: ResolvedCreateReleaseBranchRequest,
     ) -> Result<Commit> {
         if self.remote.is_some() {
-            let Some(current_branch) = self.get_current_branch().await? else {
-                return Err(Error::DetachedHead {
-                    branch: req.base_branch,
-                });
-            };
+            // Commits and files were read from the checkout, not from
+            // `base_branch`, so anywhere else the release would be wrong.
+            self.require_checked_out(&req.base_branch).await?;
             self.create_branch(&req.release_branch, &req.base_branch)
                 .await?;
             self.switch_branch(&req.release_branch).await?;
@@ -689,9 +691,12 @@ impl Forge for LocalRepo {
                 self.local_commit(&req.message, &req.file_changes).await?;
             let pushed = self.push_branch(&req.release_branch, true).await;
             // Switch back even if the push failed: later runs read HEAD.
-            let switched = self.switch_branch(&current_branch).await;
+            let switched = self.switch_branch(&req.base_branch).await;
             if let (Err(_), Err(err)) = (&pushed, &switched) {
-                log::error!("failed to switch back to {current_branch}: {err}");
+                log::error!(
+                    "failed to switch back to {}: {err}",
+                    req.base_branch
+                );
             }
             pushed?;
             switched?;
@@ -709,20 +714,7 @@ impl Forge for LocalRepo {
         if self.remote.is_some() {
             // The commit goes on HEAD but the push sends `target_branch`, so
             // anywhere else the push sends nothing and still succeeds.
-            match self.get_current_branch().await? {
-                Some(current) if current == req.target_branch => {}
-                Some(current) => {
-                    return Err(Error::WrongBranch {
-                        branch: req.target_branch,
-                        current,
-                    });
-                }
-                None => {
-                    return Err(Error::DetachedHead {
-                        branch: req.target_branch,
-                    });
-                }
-            }
+            self.require_checked_out(&req.target_branch).await?;
 
             let commit =
                 self.local_commit(&req.message, &req.file_changes).await?;
@@ -1528,18 +1520,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn create_release_branch_always_returns_to_starting_branch() {
+    async fn create_release_branch_returns_to_the_base_branch() {
         let dir = TempDir::new().unwrap();
         let repo = git2::Repository::init(dir.path()).unwrap();
         configure_git_user(&repo);
         add_commit(&repo, "initial commit");
         add_commit(&repo, "feat: main branch feature");
         let base_branch = current_branch_name(&repo);
-
-        let test_branch = "test";
-        create_branch(&repo, test_branch, &base_branch).unwrap();
-        switch_branch(&repo, test_branch).unwrap();
-        add_commit(&repo, "fix: test commit");
 
         let remote = test_remote(MockForge::new());
         let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
@@ -1549,14 +1536,10 @@ mod tests {
 
         local_forge
             .create_release_branch(ResolvedCreateReleaseBranchRequest {
-                base_branch,
+                base_branch: base_branch.clone(),
                 release_branch: "release-main".into(),
                 message: "chore(main): release test".into(),
-                file_changes: vec![ResolvedFileChange {
-                    full_content: "content".into(),
-                    repo_path: "CHANGELOG.md".into(),
-                    action: ResolvedFileChangeAction::Update,
-                }],
+                file_changes: vec![changelog_change()],
             })
             .await
             .unwrap();
@@ -1565,20 +1548,17 @@ mod tests {
 
         let repo = git2::Repository::open(dir.path()).unwrap();
         let current_branch = current_branch_name(&repo);
-        assert_eq!(current_branch, test_branch);
+        assert_eq!(current_branch, base_branch);
         assert!(bare.find_reference("refs/heads/release-main").is_ok());
     }
 
     #[tokio::test]
-    async fn create_release_branch_returns_to_starting_branch_when_refused() {
+    async fn create_release_branch_returns_to_the_base_branch_when_refused() {
         let dir = TempDir::new().unwrap();
         let repo = git2::Repository::init(dir.path()).unwrap();
         configure_git_user(&repo);
         add_commit(&repo, "initial commit");
         let base_branch = current_branch_name(&repo);
-        create_branch(&repo, "test", &base_branch).unwrap();
-        switch_branch(&repo, "test").unwrap();
-
         let remote = test_remote(MockForge::new());
         let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
         // Git can't store both `release-main` and `release-main/existing`, so
@@ -1593,20 +1573,48 @@ mod tests {
         let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
         let err = forge
             .create_release_branch(ResolvedCreateReleaseBranchRequest {
-                base_branch,
+                base_branch: base_branch.clone(),
                 release_branch: "release-main".into(),
                 message: "chore(main): release test".into(),
-                file_changes: vec![ResolvedFileChange {
-                    full_content: "content".into(),
-                    repo_path: "CHANGELOG.md".into(),
-                    action: ResolvedFileChangeAction::Update,
-                }],
+                file_changes: vec![changelog_change()],
             })
             .await
             .unwrap_err();
 
         assert!(matches!(err, Error::PushRejected { .. }), "got: {err:?}");
-        assert_eq!(current_branch_name(&repo), "test");
+        assert_eq!(current_branch_name(&repo), base_branch);
+    }
+
+    #[tokio::test]
+    async fn create_release_branch_is_refused_on_another_branch() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        add_commit(&repo, "initial commit");
+        let base_branch = current_branch_name(&repo);
+        create_branch(&repo, "feature", &base_branch).unwrap();
+        switch_branch(&repo, "feature").unwrap();
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        let err = forge
+            .create_release_branch(ResolvedCreateReleaseBranchRequest {
+                base_branch: base_branch.clone(),
+                release_branch: "release-main".into(),
+                message: "chore(main): release test".into(),
+                file_changes: vec![changelog_change()],
+            })
+            .await
+            .unwrap_err();
+
+        let Error::WrongBranch { branch, current } = err else {
+            panic!("expected WrongBranch, got: {err:?}");
+        };
+        assert_eq!(branch, base_branch);
+        assert_eq!(current, "feature");
+        assert!(repo.find_reference("refs/heads/release-main").is_err());
+        assert!(bare.find_reference("refs/heads/release-main").is_err());
     }
 
     #[tokio::test]

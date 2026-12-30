@@ -92,10 +92,9 @@ else.
 ## "cannot locate local branch" or "... must be checked out"
 
 Hybrid mode needs the base branch checked out as a local branch, but some
-CI systems check out a commit instead. `release-direct`, `start-next`, and
-`auto_start_next` commit to the base branch, so they also stop if you are
-on a different branch. Switch to the base branch before running
-Releasaurus:
+CI systems check out a commit instead. `release-pr`, `release-direct`,
+`start-next`, and `auto_start_next` also stop if you are on a different
+branch. Switch to the base branch before running Releasaurus:
 
 ```bash
 git switch -C main origin/main

@@ -297,9 +297,9 @@ releasaurus release-pr \
 
 > **Local branch:** the base branch must be checked out as a local branch.
 > Some CI systems, such as GitLab, check out a commit instead, so run
-> `git switch` first. `release-direct`, `start-next`, and
-> `auto_start_next` commit to the base branch and stop with an error if a
-> different branch is checked out.
+> `git switch` first. `release-pr`, `release-direct`, `start-next`, and
+> `auto_start_next` stop with an error if a different branch is checked
+> out. `get next-release` does not: it reports on whatever is checked out.
 
 ## Configuration Overrides
 
