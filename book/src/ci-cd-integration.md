@@ -67,10 +67,13 @@ not-yet-tagged release PR and abort with
 
 ### Example
 
+Use the `-alpine` image. GitLab runs your script in a shell inside the
+image, and the plain image doesn't have one.
+
 ```yaml
 releasaurus:
   image:
-    name: rgonnella/releasaurus:vX.X.X
+    name: rgonnella/releasaurus:vX.X.X-alpine
     entrypoint: [""]
   script:
     # Assumes a CI/CD variable named $GITLAB_TOKEN for authentication.
@@ -89,25 +92,36 @@ releasaurus:
 
 ### Using `--local-path`
 
-When using `--local-path`, Releasaurus reads commit history and tags
-from the local clone and requires a full checkout. Configure
-`GIT_DEPTH: 0` to ensure a full clone when the runner starts fresh:
+With `--local-path`, Releasaurus works from the job's checkout, which
+needs three things:
+
+- **Full history and tags:** set `GIT_DEPTH` to `0`.
+- **A local branch:** GitLab checks out a commit rather than a branch, so
+  switch to the branch first.
+- **A git identity:** release tags use `user.name` and `user.email` from
+  your git config.
+
+The `git` commands need the `-alpine` image, v1.5.0 or later.
 
 ```yaml
-variables:
-  GIT_DEPTH: 0
+releasaurus:
+  image:
+    name: rgonnella/releasaurus:vX.X.X-alpine
+    entrypoint: [""]
+  variables:
+    GIT_DEPTH: "0"
+    RELEASAURUS_FORGE: gitlab
+    RELEASAURUS_REPO: $CI_PROJECT_URL
+    RELEASAURUS_LOCAL_PATH: .
+  script:
+    - git switch -C "$CI_COMMIT_BRANCH" "origin/$CI_COMMIT_BRANCH"
+    - git config user.name "Release Bot"
+    - git config user.email "release-bot@example.com"
+    - releasaurus release
+    - releasaurus release-pr
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 ```
-
-If the runner reuses an existing workspace from a prior job
-(i.e. `GIT_STRATEGY: fetch`), `GIT_DEPTH` has no effect on the
-already-shallow repository. Unshallow explicitly in `before_script`:
-
-```yaml
-before_script:
-  - git fetch --unshallow || true # no-op if already full-depth
-```
-
-Using both together is safe and covers all runner states.
 
 ## Azure Pipelines (EXPERIMENTAL)
 
@@ -137,6 +151,12 @@ GitHub, Gitea, and Forgejo action. Running `release-pr` first may observe a
 merged but not-yet-tagged release PR and abort with
 `must finish previous release first`.
 
+Run the image with `docker run`, not as a `container:` job. Azure's
+[container jobs][azure-container-jobs] need Bash, Node.js support, and an
+image without an entrypoint, which neither Releasaurus image provides.
+
+[azure-container-jobs]: https://learn.microsoft.com/en-us/azure/devops/pipelines/process/container-phases
+
 ```yaml
 trigger:
   branches:
@@ -146,23 +166,62 @@ trigger:
 pool:
   vmImage: ubuntu-latest
 
-container: rgonnella/releasaurus:vX.X.X
-
 steps:
-  - checkout: self
-    fetchDepth: 0 # required if you also pass --local-path
-
   - script: |
-      releasaurus release \
+      docker run --rm -e AZURE_DEVOPS_TOKEN \
+        rgonnella/releasaurus:vX.X.X release \
         --forge azure-devops \
         --repo "$(Build.Repository.Uri)"
     env:
       AZURE_DEVOPS_TOKEN: $(AZURE_DEVOPS_TOKEN)
 
   - script: |
-      releasaurus release-pr \
+      docker run --rm -e AZURE_DEVOPS_TOKEN \
+        rgonnella/releasaurus:vX.X.X release-pr \
         --forge azure-devops \
         --repo "$(Build.Repository.Uri)"
+    env:
+      AZURE_DEVOPS_TOKEN: $(AZURE_DEVOPS_TOKEN)
+```
+
+### Using `--local-path`
+
+With `--local-path`, Releasaurus works from the pipeline's checkout. Fetch
+the full history and tags, switch to a local branch, and set the git
+identity used for release tags. Then mount the checkout into the
+container, and pass `--user` so that Releasaurus runs as the user who owns
+the files:
+
+```yaml
+steps:
+  - checkout: self
+    fetchDepth: 0
+    fetchTags: true
+
+  - script: |
+      git switch -C main origin/main
+      git config user.name "Release Bot"
+      git config user.email "release-bot@example.com"
+
+  - script: |
+      docker run --rm -e AZURE_DEVOPS_TOKEN \
+        --user "$(id -u):$(id -g)" \
+        -v "$(Build.SourcesDirectory):/repo" \
+        rgonnella/releasaurus:vX.X.X release \
+        --forge azure-devops \
+        --repo "$(Build.Repository.Uri)" \
+        --local-path /repo
+    env:
+      AZURE_DEVOPS_TOKEN: $(AZURE_DEVOPS_TOKEN)
+
+  - script: |
+      docker run --rm -e AZURE_DEVOPS_TOKEN \
+        --user "$(id -u):$(id -g)" \
+        -v "$(Build.SourcesDirectory):/repo" \
+        rgonnella/releasaurus:vX.X.X release-pr \
+        --forge azure-devops \
+        --repo "$(Build.Repository.Uri)" \
+        --local-path /repo
     env:
       AZURE_DEVOPS_TOKEN: $(AZURE_DEVOPS_TOKEN)
 ```
