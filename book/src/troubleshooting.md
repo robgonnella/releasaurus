@@ -115,9 +115,17 @@ Allow the token's account to push that branch or tag, then run `release` or
 
 If you run again in the same checkout, check these first:
 
-- **The base branch was refused:** the checkout still has the release commit
-  that was not pushed. Reset the branch to match the server, or use a fresh
-  clone.
+- **The base branch was refused:** the checkout still has the commit that
+  was not pushed. The log names that commit and the one before it. Look at
+  what it contains, then remove it, or use a fresh clone:
+
+  ```bash
+  git show --stat <commit>
+  git reset --keep <commit before it>
+  ```
+
+  `--keep` stops if it would overwrite changes you have not committed.
+  Anything you had staged is part of the commit, so check for that first.
 - **The tag is already on the server:** run `git fetch --tags`.
 - **The tag is in your checkout but not on the server:** versions before
   v1.5.0 could leave one behind. Delete it with `git tag -d <tag>`.
