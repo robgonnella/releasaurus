@@ -185,8 +185,12 @@ impl LocalRepo {
         })
     }
 
-    async fn get_current_branch(&self) -> Result<String> {
+    /// Name of the checked out branch, or `None` on a detached HEAD.
+    async fn get_current_branch(&self) -> Result<Option<String>> {
         let repo = self.repo.lock().await;
+        if repo.head_detached()? {
+            return Ok(None);
+        }
         let head = repo.head()?;
         let current_branch = head
             .shorthand()
@@ -197,7 +201,7 @@ impl LocalRepo {
                 ))
             })?
             .to_string();
-        Ok(current_branch)
+        Ok(Some(current_branch))
     }
 
     /// Create new branch from provided base_ref. If the new branch already
@@ -673,7 +677,11 @@ impl Forge for LocalRepo {
         req: ResolvedCreateReleaseBranchRequest,
     ) -> Result<Commit> {
         if self.remote.is_some() {
-            let current_branch = self.get_current_branch().await?;
+            let Some(current_branch) = self.get_current_branch().await? else {
+                return Err(Error::DetachedHead {
+                    branch: req.base_branch,
+                });
+            };
             self.create_branch(&req.release_branch, &req.base_branch)
                 .await?;
             self.switch_branch(&req.release_branch).await?;
@@ -699,6 +707,23 @@ impl Forge for LocalRepo {
         req: ResolvedCreateCommitRequest,
     ) -> Result<Commit> {
         if self.remote.is_some() {
+            // The commit goes on HEAD but the push sends `target_branch`, so
+            // anywhere else the push sends nothing and still succeeds.
+            match self.get_current_branch().await? {
+                Some(current) if current == req.target_branch => {}
+                Some(current) => {
+                    return Err(Error::WrongBranch {
+                        branch: req.target_branch,
+                        current,
+                    });
+                }
+                None => {
+                    return Err(Error::DetachedHead {
+                        branch: req.target_branch,
+                    });
+                }
+            }
+
             let commit =
                 self.local_commit(&req.message, &req.file_changes).await?;
             self.push_branch(&req.target_branch, false).await?;
@@ -922,6 +947,33 @@ mod tests {
         add_commit(&bare, "remote commit");
         redirect_remote(repo, remote, dir.path());
         (dir, bare)
+    }
+
+    /// Makes `branch` on the remote match the local one.
+    fn force_push_branch(
+        repo: &git2::Repository,
+        remote: &Remote,
+        branch: &str,
+    ) {
+        push_ref(
+            repo,
+            &remote.url.to_string(),
+            &remote.token,
+            &format!("+refs/heads/{branch}"),
+        )
+        .unwrap();
+    }
+
+    fn changelog_change() -> ResolvedFileChange {
+        ResolvedFileChange {
+            repo_path: "CHANGELOG.md".into(),
+            full_content: "content".into(),
+            action: ResolvedFileChangeAction::Update,
+        }
+    }
+
+    fn branch_oid(repo: &git2::Repository, branch: &str) -> git2::Oid {
+        repo.refname_to_id(&format!("refs/heads/{branch}")).unwrap()
     }
 
     fn current_branch_name(repo: &git2::Repository) -> String {
@@ -1557,6 +1609,118 @@ mod tests {
         assert_eq!(current_branch_name(&repo), "test");
     }
 
+    #[tokio::test]
+    async fn create_release_branch_is_refused_on_a_detached_head() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let head = add_commit(&repo, "initial commit");
+        let base_branch = current_branch_name(&repo);
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+        repo.set_head_detached(head).unwrap();
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        let err = forge
+            .create_release_branch(ResolvedCreateReleaseBranchRequest {
+                base_branch,
+                release_branch: "release-main".into(),
+                message: "chore(main): release test".into(),
+                file_changes: vec![changelog_change()],
+            })
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, Error::DetachedHead { .. }), "got: {err:?}");
+        assert!(repo.find_reference("refs/heads/release-main").is_err());
+        assert!(bare.find_reference("refs/heads/release-main").is_err());
+    }
+
+    #[tokio::test]
+    async fn create_commit_pushes_to_the_checked_out_branch() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        add_commit(&repo, "initial commit");
+        let base_branch = current_branch_name(&repo);
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+        force_push_branch(&repo, &remote, &base_branch);
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        let commit = forge
+            .create_commit(ResolvedCreateCommitRequest {
+                target_branch: base_branch.clone(),
+                message: "chore: release".into(),
+                file_changes: vec![changelog_change()],
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(branch_oid(&bare, &base_branch).to_string(), commit.sha);
+    }
+
+    #[tokio::test]
+    async fn create_commit_is_refused_on_a_detached_head() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let head = add_commit(&repo, "initial commit");
+        let base_branch = current_branch_name(&repo);
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+        force_push_branch(&repo, &remote, &base_branch);
+        repo.set_head_detached(head).unwrap();
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        let err = forge
+            .create_commit(ResolvedCreateCommitRequest {
+                target_branch: base_branch.clone(),
+                message: "chore: release".into(),
+                file_changes: vec![changelog_change()],
+            })
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, Error::DetachedHead { .. }), "got: {err:?}");
+        assert_eq!(repo.head().unwrap().target(), Some(head));
+        assert!(!dir.path().join("CHANGELOG.md").exists());
+        assert_eq!(branch_oid(&bare, &base_branch), head);
+    }
+
+    #[tokio::test]
+    async fn create_commit_is_refused_on_another_branch() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let head = add_commit(&repo, "initial commit");
+        let base_branch = current_branch_name(&repo);
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+        force_push_branch(&repo, &remote, &base_branch);
+        create_branch(&repo, "feature", &base_branch).unwrap();
+        switch_branch(&repo, "feature").unwrap();
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        let err = forge
+            .create_commit(ResolvedCreateCommitRequest {
+                target_branch: base_branch.clone(),
+                message: "chore: release".into(),
+                file_changes: vec![changelog_change()],
+            })
+            .await
+            .unwrap_err();
+
+        let Error::WrongBranch { branch, current } = err else {
+            panic!("expected WrongBranch, got: {err:?}");
+        };
+        assert_eq!(branch, base_branch);
+        assert_eq!(current, "feature");
+        assert_eq!(branch_oid(&repo, "feature"), head);
+        assert!(!dir.path().join("CHANGELOG.md").exists());
+        assert_eq!(branch_oid(&bare, &base_branch), head);
+    }
+
     #[test]
     fn push_ref_reports_the_refused_reference_and_reason() {
         let source_dir = TempDir::new().unwrap();
@@ -1602,6 +1766,22 @@ mod tests {
         assert_eq!(tag.sha, oid.to_string());
         let pushed = bare.find_reference("refs/tags/v1.0.0").unwrap();
         assert_eq!(pushed.peel_to_commit().unwrap().id(), oid);
+    }
+
+    #[tokio::test]
+    async fn tag_commit_works_on_a_detached_head() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let oid = add_commit(&repo, "initial commit");
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+        repo.set_head_detached(oid).unwrap();
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        forge.tag_commit("v1.0.0", &oid.to_string()).await.unwrap();
+
+        assert!(bare.find_reference("refs/tags/v1.0.0").is_ok());
     }
 
     #[tokio::test]
