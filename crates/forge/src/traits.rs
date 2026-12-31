@@ -126,10 +126,7 @@ pub trait Forge: Any + Send + Sync {
     /// that strip HTML comments should override this to use an attribute
     /// instead (e.g. `data-meta` with a base64-encoded payload).
     fn encode_pr_metadata(&self, json: &str) -> PrMetadataBlock {
-        PrMetadataBlock {
-            inline_content: format!("<!--{json}-->"),
-            div_attribute: String::new(),
-        }
+        PrMetadataBlock::html_comment(json)
     }
 }
 

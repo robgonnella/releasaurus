@@ -13,6 +13,16 @@ pub struct PrMetadataBlock {
     pub div_attribute: String,
 }
 
+impl PrMetadataBlock {
+    /// Embeds `json` as an HTML comment inside the div.
+    pub fn html_comment(json: &str) -> Self {
+        Self {
+            inline_content: format!("<!--{json}-->"),
+            div_attribute: String::new(),
+        }
+    }
+}
+
 /// Release pull request information with PR number, sha, and body
 #[allow(unused)]
 #[derive(Debug)]

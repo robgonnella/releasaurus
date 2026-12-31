@@ -6,9 +6,10 @@ use crate::{
     },
     request::{
         Commit, CreatePrRequest, CreateReleaseRequest, GetFileContentRequest,
-        GetPrRequest, PrLabelsRequest, PullRequest, ReleaseResponse,
-        ResolvedCreateCommitRequest, ResolvedCreateReleaseBranchRequest,
-        ResolvedFileChange, TagResponse, UpdatePrRequest,
+        GetPrRequest, PrLabelsRequest, PrMetadataBlock, PullRequest,
+        ReleaseResponse, ResolvedCreateCommitRequest,
+        ResolvedCreateReleaseBranchRequest, ResolvedFileChange, TagResponse,
+        UpdatePrRequest,
     },
     result::{Error, Result},
     traits::Forge,
@@ -463,6 +464,14 @@ impl Forge for LocalRepo {
                 FORGEJO_CONFIG_DIR,
                 AZURE_DEVOPS_CONFIG_DIR,
             ]
+        }
+    }
+
+    fn encode_pr_metadata(&self, json: &str) -> PrMetadataBlock {
+        if let Some(remote) = self.remote.as_ref() {
+            remote.forge.encode_pr_metadata(json)
+        } else {
+            PrMetadataBlock::html_comment(json)
         }
     }
 
@@ -1979,6 +1988,43 @@ mod tests {
         let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
 
         assert_eq!(forge.config_dirs(), REMOTE_DIRS);
+    }
+
+    #[tokio::test]
+    async fn pr_metadata_with_remote_uses_the_remote_forge_format() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        add_commit(&repo, "initial commit");
+
+        let mut remote_forge = MockForge::new();
+        remote_forge
+            .expect_encode_pr_metadata()
+            .withf(|json| json == "{}")
+            .returning(|_| PrMetadataBlock {
+                inline_content: String::new(),
+                div_attribute: "data-remote".into(),
+            });
+
+        let remote = test_remote(remote_forge);
+
+        let forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        let block = forge.encode_pr_metadata("{}");
+
+        assert_eq!(block.inline_content, "");
+        assert_eq!(block.div_attribute, "data-remote");
+    }
+
+    #[tokio::test]
+    async fn pr_metadata_without_remote_is_an_html_comment() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        add_commit(&repo, "initial commit");
+
+        let forge = LocalRepo::new(dir.path(), None).await.unwrap();
+        let block = forge.encode_pr_metadata("{}");
+
+        assert_eq!(block.inline_content, "<!--{}-->");
+        assert_eq!(block.div_attribute, "");
     }
 
     #[tokio::test]
