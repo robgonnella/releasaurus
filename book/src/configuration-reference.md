@@ -19,7 +19,7 @@ Repository-wide settings:
 
 | Key                          | Type     | Default      | Description                                                                                                  |
 | ---------------------------- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------ |
-| `git_user`                   | object   | none         | Git user for commits, and for tags in hybrid mode. Consists of `name` and `email`.                           |
+| `git_user`                   | object   | none         | `name` and `email` to use for commits. Hybrid mode also uses them for tags.                                  |
 | `base_branch`                | string   | repo default | Branch targeted for PRs, tagging, and releases. Override: `--base-branch`.                                   |
 | `first_release_search_depth` | integer  | `400`        | Commits to analyze for the **first** release (when no matching tag exists).                                  |
 | `tag_search_depth`           | integer  | `100`        | Number of most recent tags searched for a package's previous release. `0` = all tags.                        |
@@ -43,6 +43,29 @@ skip_shas = ["abc123d", "def456e"]
 sha = "abc123d"
 message = "fix: corrected description"
 ```
+
+### Commit signing and `git_user`
+
+By default, Releasaurus commits through the forge's API. Most forges can
+sign those commits, with no key for you to set up, but a `git_user` set in
+`releasaurus.toml` can get in the way on some of them:
+
+- **GitHub** signs commits made with a GitHub App token, or with the
+  `GITHUB_TOKEN` in GitHub Actions, only when `git_user` is not set. If you
+  set it, the commits are left unsigned without a warning. Commits made with
+  a personal access token are not signed either way.
+- **GitLab** with web commit signing turned on rejects the commit unless the
+  `git_user` email is a confirmed address of the token's user. Leave
+  `git_user` unset to commit as that user.
+- **Gitea and Forgejo** sign commits only if the server's administrator has
+  set it up. `git_user` makes no difference.
+- **Azure DevOps** can restrict which author emails a repository accepts. If
+  the "Commit author email validation" policy is on, the `git_user` email
+  must match it.
+
+In [hybrid mode](./commands.md#hybrid-mode-local-git--remote-forge), commits
+are made in your local clone and the forge does not sign them, so only the
+Azure DevOps policy applies.
 
 ## `[defaults]`
 
