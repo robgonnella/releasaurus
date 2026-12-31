@@ -19,7 +19,7 @@ Repository-wide settings:
 
 | Key                          | Type     | Default      | Description                                                                                                  |
 | ---------------------------- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------ |
-| `git_user`                   | object   | none         | Git user info to use when creating commits. Consists of `name` and `email`.                                  |
+| `git_user`                   | object   | none         | Git user for commits, and for tags in hybrid mode. Consists of `name` and `email`.                           |
 | `base_branch`                | string   | repo default | Branch targeted for PRs, tagging, and releases. Override: `--base-branch`.                                   |
 | `first_release_search_depth` | integer  | `400`        | Commits to analyze for the **first** release (when no matching tag exists).                                  |
 | `tag_search_depth`           | integer  | `100`        | Number of most recent tags searched for a package's previous release. `0` = all tags.                        |

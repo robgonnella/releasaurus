@@ -325,24 +325,12 @@ impl LocalRepo {
 
         // If the list of statuses is empty, there are no changes to be committed
         if !statuses.is_empty() {
-            let (name, email) = match self.git_user.as_ref() {
-                Some(user) => (user.name.clone(), user.email.clone()),
-                None => {
-                    // snapshot owns the strings get_str borrows from, so copy
-                    // them out before it drops
-                    let config = repo.config()?.snapshot()?;
-                    (
-                        config.get_str("user.name")?.to_string(),
-                        config.get_str("user.email")?.to_string(),
-                    )
-                }
-            };
-            log::debug!("using committer: user: {name}, email: {email}");
+            let committer = self.signature(&repo)?;
+            log::debug!("using committer: {committer}");
             let mut index = repo.index()?;
             let oid = index.write_tree()?;
             let tree = repo.find_tree(oid)?;
             let parent_commit = repo.head()?.peel_to_commit()?;
-            let committer = git2::Signature::now(&name, &email)?;
             let oid = repo.commit(
                 Some("HEAD"),
                 &committer,
@@ -358,6 +346,20 @@ impl LocalRepo {
         } else {
             Err(Error::git_other("nothing to commit"))
         }
+    }
+
+    /// Who commits and tags are attributed to: the configured git user, or
+    /// the one in git config if none is set.
+    fn signature(
+        &self,
+        repo: &git2::Repository,
+    ) -> Result<git2::Signature<'static>> {
+        let signature = match self.git_user.as_ref() {
+            Some(user) => git2::Signature::now(&user.name, &user.email)?,
+            None => repo.signature()?,
+        };
+
+        Ok(signature)
     }
 
     /// Push branch to remote with option to force push.
@@ -383,13 +385,9 @@ impl LocalRepo {
     /// Create annotated git tag pointing to specified commit.
     async fn local_tag_commit(&self, tag: &str, sha: &str) -> Result<()> {
         let repo = self.repo.lock().await;
-        let config = repo.config()?.snapshot()?;
-        let user = config.get_str("user.name")?;
-        let email = config.get_str("user.email")?;
-
         let oid = Oid::from_str(sha)?;
         let commit = repo.find_commit(oid)?;
-        let tagger = git2::Signature::now(user, email)?;
+        let tagger = self.signature(&repo)?;
 
         repo.tag(tag, commit.as_object(), &tagger, tag, false)?;
 
@@ -1448,6 +1446,34 @@ mod tests {
         let tag = tag_ref.peel_to_tag().unwrap();
         assert_eq!(tag.name().unwrap(), "v1.0.0");
         assert_eq!(tag.target_id(), oid);
+
+        let tagger = tag.tagger().unwrap();
+        assert_eq!(tagger.name().unwrap(), "Test");
+        assert_eq!(tagger.email().unwrap(), "test@example.com");
+    }
+
+    #[tokio::test]
+    async fn local_tag_commit_uses_configured_git_user() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let oid = add_commit(&repo, "initial commit");
+
+        let mut forge = LocalRepo::new(dir.path(), None).await.unwrap();
+        forge.set_git_user(Some(GitUserConfig {
+            name: "Release Bot".into(),
+            email: "bot@example.com".into(),
+        }));
+        forge
+            .local_tag_commit("v1.0.0", &oid.to_string())
+            .await
+            .unwrap();
+
+        let tag_ref = repo.find_reference("refs/tags/v1.0.0").unwrap();
+        let tag = tag_ref.peel_to_tag().unwrap();
+        let tagger = tag.tagger().unwrap();
+        assert_eq!(tagger.name().unwrap(), "Release Bot");
+        assert_eq!(tagger.email().unwrap(), "bot@example.com");
     }
 
     #[tokio::test]
