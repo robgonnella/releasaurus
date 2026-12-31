@@ -130,6 +130,18 @@ If you run again in the same checkout, check these first:
 - **The tag is in your checkout but not on the server:** versions before
   v1.5.0 could leave one behind. Delete it with `git tag -d <tag>`.
 
+## "For signed Web commits, the commit must be equal to the author"
+
+GitLab is set to sign web commits, and the `git_user` email in your
+`releasaurus.toml` does not belong to the token's user. Either:
+
+- remove `git_user`, so commits are made as the token's user, or
+- change its `email` to a confirmed address of that user.
+
+See [Commit signing and `git_user`][signing].
+
+[signing]: ./configuration-reference.md#commit-signing-and-git_user
+
 ## Getting Help
 
 When opening an issue, include: debug output (with secrets removed), your
