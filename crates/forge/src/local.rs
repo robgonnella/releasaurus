@@ -6,7 +6,7 @@ use crate::{
     },
     request::{
         Commit, CreatePrRequest, CreateReleaseRequest, GetFileContentRequest,
-        GetPrRequest, PrLabelsRequest, PullRequest, ReleaseByTagResponse,
+        GetPrRequest, PrLabelsRequest, PullRequest, ReleaseResponse,
         ResolvedCreateCommitRequest, ResolvedCreateReleaseBranchRequest,
         ResolvedFileChange, TagResponse, UpdatePrRequest,
     },
@@ -492,12 +492,9 @@ impl Forge for LocalRepo {
         Ok(Some(content))
     }
 
-    async fn get_release_by_tag(
-        &self,
-        tag: &str,
-    ) -> Result<ReleaseByTagResponse> {
+    async fn get_release(&self, tag: &str) -> Result<Option<ReleaseResponse>> {
         if let Some(remote) = self.remote.as_ref() {
-            remote.forge.get_release_by_tag(tag).await
+            remote.forge.get_release(tag).await
         } else {
             Err(Error::api("not implemented for local forge"))
         }
@@ -717,7 +714,7 @@ impl Forge for LocalRepo {
             let commit =
                 self.local_commit(&req.message, &req.file_changes).await?;
             let pushed = self.push_branch(&req.release_branch, true).await;
-            // Switch back even if the push failed: later runs read HEAD.
+            // Switch back even if the push failed.
             let switched = self.switch_branch(&req.base_branch).await;
             if let (Err(_), Err(err)) = (&pushed, &switched) {
                 log::error!(
@@ -769,7 +766,7 @@ impl Forge for LocalRepo {
         if self.remote.is_some() {
             self.local_tag_commit(tag_name, sha).await?;
             let pushed = self.push_tag(tag_name).await;
-            // A re-run that finds the tag skips the push and publishes.
+            // A tag that never reached the remote must not stay behind.
             if pushed.is_err()
                 && let Err(err) = self.repo.lock().await.tag_delete(tag_name)
             {
@@ -2053,5 +2050,32 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(names(plus), vec!["c++-v3.0.0"]);
+    }
+
+    #[tokio::test]
+    async fn get_release_comes_from_the_remote() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        add_commit(&repo, "initial commit");
+
+        let mut mock_forge = MockForge::new();
+        mock_forge
+            .expect_get_release()
+            .withf(|tag| tag == "v1.0.0")
+            .times(1)
+            .returning(|_| {
+                Ok(Some(ReleaseResponse {
+                    notes: "the notes".into(),
+                    ..Default::default()
+                }))
+            });
+
+        let forge = LocalRepo::new(dir.path(), Some(test_remote(mock_forge)))
+            .await
+            .unwrap();
+
+        let release = forge.get_release("v1.0.0").await.unwrap().unwrap();
+
+        assert_eq!(release.notes, "the notes");
     }
 }

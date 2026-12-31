@@ -13,7 +13,7 @@ use crate::{
     },
     request::{
         Commit, CreatePrRequest, CreateReleaseRequest, GetFileContentRequest,
-        GetPrRequest, PrLabelsRequest, PullRequest, ReleaseByTagResponse,
+        GetPrRequest, PrLabelsRequest, PullRequest, ReleaseResponse,
         ResolvedCreateCommitRequest, ResolvedCreateReleaseBranchRequest,
         ResolvedFileChangeAction, TagResponse, UpdatePrRequest,
     },
@@ -334,37 +334,38 @@ impl Forge for Gitea {
         Ok(Some(content))
     }
 
-    async fn get_release_by_tag(
-        &self,
-        tag: &str,
-    ) -> Result<ReleaseByTagResponse> {
-        let tag_endpoint = self.base_url.join(&format!("tags/{tag}"))?;
-        let request = self.client.get(tag_endpoint).build()?;
-        let response = self.client.execute(request).await?;
-        if response.status() == StatusCode::NOT_FOUND {
-            return Err(Error::api(format!("tag not found: {tag}")));
-        }
-        let result = response.error_for_status()?;
-        let tag: GiteaTag = result.json().await?;
+    async fn get_release(&self, tag: &str) -> Result<Option<ReleaseResponse>> {
+        let Some(TagResponse { sha, .. }) = self.get_tag(tag).await? else {
+            return Ok(None);
+        };
 
-        let release_endpoint =
-            self.base_url.join(&format!("releases/tags/{}", tag.name))?;
-        let request = self.client.get(release_endpoint).build()?;
+        // The release route takes the tag as a single path segment, so a
+        // slash in it has to be escaped.
+        let mut endpoint = self.base_url.join("releases/tags/")?;
+        endpoint
+            .path_segments_mut()
+            .map_err(|_| Error::api("forge URL cannot be a base"))?
+            .pop_if_empty()
+            .push(tag);
+
+        let request = self.client.get(endpoint).build()?;
         let response = self.client.execute(request).await?;
         if response.status() == StatusCode::NOT_FOUND {
-            return Err(Error::api(format!(
-                "no release found for tag: {}",
-                tag.name
-            )));
+            return Ok(None);
         }
         let result = response.error_for_status()?;
         let release: GiteaRelease = result.json().await?;
 
-        Ok(ReleaseByTagResponse {
-            tag: tag.name.clone(),
-            sha: tag.commit.sha.clone(),
-            notes: release.body.clone(),
-        })
+        // The API also returns drafts to a token that can see them.
+        if release.draft {
+            return Ok(None);
+        }
+
+        Ok(Some(ReleaseResponse {
+            tag: tag.to_string(),
+            sha,
+            notes: release.body,
+        }))
     }
 
     // We return only tags that matches the prefix AND are ancestors of
@@ -1473,5 +1474,134 @@ mod tests {
         let exists = gitea.pending_label_exists().await.unwrap();
 
         assert!(exists, "expected the pending label on the second page");
+    }
+
+    async fn mount_tag(server: &MockServer, tag: &str) {
+        Mock::given(method("GET"))
+            .and(path(format!("/api/v1/repos/foo/bar/tags/{tag}")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                serde_json::json!({
+                    "name": tag,
+                    "commit": {
+                        "created": "2026-01-01T00:00:00Z",
+                        "sha": "commit-sha",
+                    },
+                }),
+            ))
+            .mount(server)
+            .await;
+    }
+
+    async fn mount_release(
+        server: &MockServer,
+        encoded_tag: &str,
+        response: ResponseTemplate,
+    ) {
+        Mock::given(method("GET"))
+            .and(path(format!(
+                "/api/v1/repos/foo/bar/releases/tags/{encoded_tag}"
+            )))
+            .respond_with(response)
+            .mount(server)
+            .await;
+    }
+
+    fn release_json(draft: bool) -> serde_json::Value {
+        serde_json::json!({ "body": "the notes", "draft": draft })
+    }
+
+    #[tokio::test]
+    async fn get_release_returns_the_release() {
+        let server = MockServer::start().await;
+        let gitea = make_gitea(&server, "foo", "bar").await;
+        mount_tag(&server, "v1.0.0").await;
+        mount_release(
+            &server,
+            "v1.0.0",
+            ResponseTemplate::new(200).set_body_json(release_json(false)),
+        )
+        .await;
+
+        let release = gitea.get_release("v1.0.0").await.unwrap().unwrap();
+
+        assert_eq!(release.notes, "the notes");
+        assert_eq!(release.sha, "commit-sha");
+    }
+
+    #[tokio::test]
+    async fn get_release_returns_none_for_a_draft() {
+        let server = MockServer::start().await;
+        let gitea = make_gitea(&server, "foo", "bar").await;
+        mount_tag(&server, "v1.0.0").await;
+        mount_release(
+            &server,
+            "v1.0.0",
+            ResponseTemplate::new(200).set_body_json(release_json(true)),
+        )
+        .await;
+
+        let release = gitea.get_release("v1.0.0").await.unwrap();
+
+        assert!(release.is_none());
+    }
+
+    #[tokio::test]
+    async fn get_release_returns_none_when_the_release_does_not_exist() {
+        let server = MockServer::start().await;
+        let gitea = make_gitea(&server, "foo", "bar").await;
+        mount_tag(&server, "v1.0.0").await;
+        mount_release(&server, "v1.0.0", ResponseTemplate::new(404)).await;
+
+        let release = gitea.get_release("v1.0.0").await.unwrap();
+
+        assert!(release.is_none());
+    }
+
+    #[tokio::test]
+    async fn get_release_errors_when_the_lookup_is_refused() {
+        let server = MockServer::start().await;
+        let gitea = make_gitea(&server, "foo", "bar").await;
+        mount_tag(&server, "v1.0.0").await;
+        mount_release(&server, "v1.0.0", ResponseTemplate::new(403)).await;
+
+        let result = gitea.get_release("v1.0.0").await;
+
+        assert!(matches!(result, Err(Error::AuthenticationError(_))));
+    }
+
+    #[tokio::test]
+    async fn get_release_finds_tags_containing_a_slash() {
+        let server = MockServer::start().await;
+        let gitea = make_gitea(&server, "foo", "bar").await;
+        mount_tag(&server, "scope/pkg-v1.0.0").await;
+        mount_release(
+            &server,
+            "scope%2Fpkg-v1.0.0",
+            ResponseTemplate::new(200).set_body_json(release_json(false)),
+        )
+        .await;
+
+        let release = gitea
+            .get_release("scope/pkg-v1.0.0")
+            .await
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(release.notes, "the notes");
+    }
+
+    #[tokio::test]
+    async fn get_release_returns_none_when_the_tag_does_not_exist() {
+        let server = MockServer::start().await;
+        let gitea = make_gitea(&server, "foo", "bar").await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/repos/foo/bar/tags/v1.0.0"))
+            .respond_with(ResponseTemplate::new(404))
+            .mount(&server)
+            .await;
+
+        let release = gitea.get_release("v1.0.0").await.unwrap();
+
+        assert!(release.is_none());
     }
 }

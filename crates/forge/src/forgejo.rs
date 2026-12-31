@@ -9,7 +9,7 @@ use crate::{
     gitea::Gitea,
     request::{
         Commit, CreatePrRequest, CreateReleaseRequest, GetFileContentRequest,
-        GetPrRequest, PrLabelsRequest, PullRequest, ReleaseByTagResponse,
+        GetPrRequest, PrLabelsRequest, PullRequest, ReleaseResponse,
         ResolvedCreateCommitRequest, ResolvedCreateReleaseBranchRequest,
         ResolvedFileChangeAction, TagResponse, UpdatePrRequest,
     },
@@ -136,11 +136,8 @@ impl Forge for Forgejo {
         self.gitea.get_file_content(req).await
     }
 
-    async fn get_release_by_tag(
-        &self,
-        tag: &str,
-    ) -> Result<ReleaseByTagResponse> {
-        self.gitea.get_release_by_tag(tag).await
+    async fn get_release(&self, tag: &str) -> Result<Option<ReleaseResponse>> {
+        self.gitea.get_release(tag).await
     }
 
     // We return only tags that matches the prefix AND are ancestors of
@@ -318,5 +315,65 @@ impl Forge for Forgejo {
 
     async fn create_release(&self, req: CreateReleaseRequest) -> Result<()> {
         self.gitea.create_release(req).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+    use crate::config::Scheme;
+
+    #[tokio::test]
+    async fn get_release_returns_the_release() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/repos/foo/bar/"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(
+                    serde_json::json!({ "default_branch": "main" }),
+                ),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/repos/foo/bar/tags/v1.0.0"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                serde_json::json!({
+                    "name": "v1.0.0",
+                    "commit": {
+                        "created": "2026-01-01T00:00:00Z",
+                        "sha": "commit-sha",
+                    },
+                }),
+            ))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/repos/foo/bar/releases/tags/v1.0.0"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                serde_json::json!({ "body": "the notes", "draft": false }),
+            ))
+            .mount(&server)
+            .await;
+
+        let url = RepoUrl {
+            scheme: Scheme::Http,
+            host: server.address().ip().to_string(),
+            owner: "foo".into(),
+            name: "bar".into(),
+            path: "/foo/bar".into(),
+            port: Some(server.address().port()),
+            token: None,
+        };
+        let forgejo = Forgejo::new(url, Some(SecretString::from("token")))
+            .await
+            .unwrap();
+
+        let release = forgejo.get_release("v1.0.0").await.unwrap().unwrap();
+
+        assert_eq!(release.notes, "the notes");
     }
 }

@@ -18,7 +18,10 @@ use releasaurus_config::{
     versioning::VersioningConfig,
 };
 use releasaurus_forge::{
-    request::{Commit, GetPrRequest, PullRequest, TagResponse},
+    Error as ForgeError,
+    request::{
+        Commit, GetPrRequest, PullRequest, ReleaseResponse, TagResponse,
+    },
     traits::MockForge,
 };
 use releasaurus_types::{Tag, TagVersion};
@@ -237,6 +240,32 @@ async fn create_releases_targets_specific_package() {
         .unwrap();
 }
 
+/// Expects exactly one version bump commit for a package last released as
+/// `v1.0.0`.
+fn expect_start_next_commit(mock_forge: &mut MockForge) {
+    mock_forge
+        .expect_get_latest_tags_for_prefix()
+        .returning(|_, _, _, _| {
+            Ok(vec![Tag {
+                version: TagVersion::Semantic(Version::parse("1.0.0").unwrap()),
+                ..Default::default()
+            }])
+        });
+
+    mock_forge.expect_get_commits().returning(|_, _| Ok(vec![]));
+
+    mock_forge.expect_get_file_content().returning(|req| {
+        Ok((req.path == "package.json")
+            .then(|| r#"{"name":"test-pkg","version":"1.0.0"}"#.into()))
+    });
+
+    mock_forge.expect_create_commit().times(1).returning(|_| {
+        Ok(Commit {
+            sha: "new-commit".to_string(),
+        })
+    });
+}
+
 #[tokio::test]
 async fn create_releases_triggers_auto_start_next() {
     let pr_body = make_pr_body(&PrBodyInput {
@@ -267,27 +296,50 @@ async fn create_releases_triggers_auto_start_next() {
     mock_forge.expect_create_release().returning(|_| Ok(()));
     mock_forge.expect_replace_pr_labels().returning(|_| Ok(()));
 
+    expect_start_next_commit(&mut mock_forge);
+
+    let versioning = VersioningConfig {
+        auto_start_next: Some(true),
+        ..Default::default()
+    };
+
+    let orchestrator = create_test_orchestrator_with_config(
+        mock_forge,
+        vec![
+            PackageConfigBuilder::default()
+                .name(TEST_PKG_NAME)
+                .path(".")
+                .release_type(ReleaseType::Node)
+                .versioning(versioning)
+                .build()
+                .unwrap(),
+        ],
+        None,
+    );
+
+    orchestrator.create_releases(None).await.unwrap();
+}
+
+#[tokio::test]
+async fn create_releases_triggers_auto_start_next_for_a_published_release() {
+    let pr_body = make_pr_body(&PrBodyInput {
+        pkg: TEST_PKG_NAME,
+        tag: "v1.0.0",
+        notes: "Release notes",
+        tag_link: "tag-link",
+        sha_link: "sha-link",
+        header: "",
+        footer: "",
+    });
+
+    let mut mock_forge = MockForge::new();
+    expect_merged_pr_until_relabeled(&mut mock_forge, pr_body);
+    expect_only_tagged(&mut mock_forge, "v1.0.0");
     mock_forge
-        .expect_get_latest_tags_for_prefix()
-        .returning(|_, _, _, _| {
-            Ok(vec![Tag {
-                version: TagVersion::Semantic(Version::parse("1.0.0").unwrap()),
-                ..Default::default()
-            }])
-        });
-
-    mock_forge.expect_get_commits().returning(|_, _| Ok(vec![]));
-
-    mock_forge.expect_get_file_content().returning(|req| {
-        Ok((req.path == "package.json")
-            .then(|| r#"{"name":"test-pkg","version":"1.0.0"}"#.into()))
-    });
-
-    mock_forge.expect_create_commit().times(1).returning(|_| {
-        Ok(Commit {
-            sha: "new-commit".to_string(),
-        })
-    });
+        .expect_get_release()
+        .returning(|_| Ok(Some(ReleaseResponse::default())));
+    mock_forge.expect_create_release().times(0);
+    expect_start_next_commit(&mut mock_forge);
 
     let versioning = VersioningConfig {
         auto_start_next: Some(true),
@@ -460,6 +512,7 @@ async fn create_releases_skips_tagging_when_the_tag_already_exists() {
             sha: "abc123".to_string(),
         }))
     });
+    mock_forge.expect_get_release().returning(|_| Ok(None));
 
     mock_forge.expect_tag_commit().times(0);
 
@@ -564,6 +617,7 @@ async fn create_releases_marks_a_prerelease_tag_as_a_prerelease() {
             sha: "abc123".to_string(),
         }))
     });
+    mock_forge.expect_get_release().returning(|_| Ok(None));
 
     mock_forge
         .expect_create_release()
@@ -611,6 +665,7 @@ async fn create_releases_does_not_mark_a_stable_tag_as_a_prerelease() {
             sha: "abc123".to_string(),
         }))
     });
+    mock_forge.expect_get_release().returning(|_| Ok(None));
 
     mock_forge
         .expect_create_release()
@@ -661,6 +716,7 @@ async fn create_releases_detects_a_prerelease_behind_a_hyphenated_tag_prefix() {
             sha: "abc123".to_string(),
         }))
     });
+    mock_forge.expect_get_release().returning(|_| Ok(None));
 
     mock_forge
         .expect_create_release()
@@ -721,6 +777,7 @@ async fn create_releases_treats_build_metadata_as_a_stable_release() {
             sha: "abc123".to_string(),
         }))
     });
+    mock_forge.expect_get_release().returning(|_| Ok(None));
 
     mock_forge
         .expect_create_release()
@@ -770,6 +827,7 @@ async fn create_releases_falls_back_to_stable_for_an_unparseable_tag() {
             sha: "abc123".to_string(),
         }))
     });
+    mock_forge.expect_get_release().returning(|_| Ok(None));
 
     mock_forge
         .expect_create_release()
@@ -820,6 +878,7 @@ async fn create_releases_does_not_mark_a_stable_tag_behind_a_hyphenated_prefix()
             sha: "abc123".to_string(),
         }))
     });
+    mock_forge.expect_get_release().returning(|_| Ok(None));
 
     mock_forge
         .expect_create_release()
@@ -1062,7 +1121,8 @@ async fn create_releases_target_keeps_shared_pr_pending_for_untagged_siblings()
 }
 
 #[tokio::test]
-async fn create_releases_target_relabels_shared_pr_once_siblings_are_tagged() {
+async fn create_releases_target_relabels_shared_pr_once_siblings_are_published()
+{
     let mut mock_forge = MockForge::new();
     expect_merged_pr_until_relabeled(&mut mock_forge, two_package_pr_body());
 
@@ -1075,6 +1135,11 @@ async fn create_releases_target_relabels_shared_pr_once_siblings_are_tagged() {
         }
         Ok(None)
     });
+    mock_forge
+        .expect_get_release()
+        .withf(|tag| tag == "pkg-b-v2.0.0")
+        .times(1)
+        .returning(|_| Ok(Some(ReleaseResponse::default())));
     expect_target_release_of_pkg_a(&mut mock_forge);
 
     let orchestrator = create_test_orchestrator_with_config(
@@ -1087,4 +1152,119 @@ async fn create_releases_target_relabels_shared_pr_once_siblings_are_tagged() {
         .create_releases(Some("pkg-a".into()))
         .await
         .unwrap();
+}
+
+fn expect_only_tagged(mock_forge: &mut MockForge, tagged: &'static str) {
+    mock_forge.expect_get_tag().returning(move |tag| {
+        if tag != tagged {
+            return Ok(None);
+        }
+        Ok(Some(TagResponse {
+            tag: tag.to_string(),
+            sha: "shared-sha".to_string(),
+        }))
+    });
+}
+
+#[tokio::test]
+async fn create_releases_target_keeps_shared_pr_pending_for_unpublished_siblings()
+ {
+    let body = two_package_pr_body();
+    let mut mock_forge = MockForge::new();
+
+    mock_forge
+        .expect_get_merged_release_pr()
+        .returning(move |_| {
+            Ok(Some(PullRequest {
+                number: 42,
+                sha: "shared-sha".to_string(),
+                body: body.clone(),
+            }))
+        });
+    expect_only_tagged(&mut mock_forge, "pkg-b-v2.0.0");
+    mock_forge
+        .expect_get_release()
+        .withf(|tag| tag == "pkg-b-v2.0.0")
+        .times(1)
+        .returning(|_| Ok(None));
+    expect_target_release_of_pkg_a(&mut mock_forge);
+    mock_forge.expect_replace_pr_labels().times(0);
+
+    let orchestrator = create_test_orchestrator_with_config(
+        mock_forge,
+        two_package_configs(),
+        None,
+    );
+
+    orchestrator
+        .create_releases(Some("pkg-a".into()))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn create_releases_finishes_a_partly_published_shared_pr() {
+    let mut mock_forge = MockForge::new();
+    expect_merged_pr_until_relabeled(&mut mock_forge, two_package_pr_body());
+    expect_only_tagged(&mut mock_forge, "pkg-a-v1.0.0");
+    mock_forge
+        .expect_get_release()
+        .withf(|tag| tag == "pkg-a-v1.0.0")
+        .times(1)
+        .returning(|_| Ok(Some(ReleaseResponse::default())));
+
+    mock_forge
+        .expect_tag_commit()
+        .withf(|t, _| t == "pkg-b-v2.0.0")
+        .times(1)
+        .returning(|_, _| Ok(()));
+    mock_forge
+        .expect_create_release()
+        .withf(|req| req.tag == "pkg-b-v2.0.0")
+        .times(1)
+        .returning(|_| Ok(()));
+
+    let orchestrator = create_test_orchestrator_with_config(
+        mock_forge,
+        two_package_configs(),
+        None,
+    );
+
+    orchestrator.create_releases(None).await.unwrap();
+}
+
+#[tokio::test]
+async fn create_releases_stops_when_the_release_lookup_fails() {
+    let body = two_package_pr_body();
+    let mut mock_forge = MockForge::new();
+
+    mock_forge
+        .expect_get_merged_release_pr()
+        .returning(move |_| {
+            Ok(Some(PullRequest {
+                number: 42,
+                sha: "shared-sha".to_string(),
+                body: body.clone(),
+            }))
+        });
+    expect_only_tagged(&mut mock_forge, "pkg-a-v1.0.0");
+    mock_forge
+        .expect_get_release()
+        .returning(|_| Err(ForgeError::RateLimitExceeded));
+    mock_forge.expect_tag_commit().times(0);
+    mock_forge.expect_create_release().times(0);
+    mock_forge.expect_replace_pr_labels().times(0);
+
+    let orchestrator = create_test_orchestrator_with_config(
+        mock_forge,
+        two_package_configs(),
+        None,
+    );
+
+    let err = orchestrator.create_releases(None).await.unwrap_err();
+
+    assert!(matches!(
+        err,
+        Error::ForgeError(ForgeError::RateLimitExceeded)
+    ));
 }

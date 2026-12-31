@@ -1,5 +1,4 @@
 use crate::{
-    Error,
     config::{PENDING_LABEL, RepoUrl, Scheme},
     manager::ForgeManager,
     request::{
@@ -414,14 +413,11 @@ pub async fn run_forge_test(
 
     if helper.supports_native_releases() {
         ////////////////////////////////////////////////////////////////////////////
-        // get_release_by_tag -> Err Not Found
+        // get_release -> None
         ////////////////////////////////////////////////////////////////////////////
         log::info!("getting non-existent release by tag name");
-        let err = forge
-            .get_release_by_tag(&current_tag.name)
-            .await
-            .unwrap_err();
-        assert!(matches!(err, Error::ApiError(_)));
+        let release = forge.get_release(&current_tag.name).await.unwrap();
+        assert!(release.is_none());
     }
 
     ////////////////////////////////////////////////////////////////////////////
@@ -439,11 +435,11 @@ pub async fn run_forge_test(
 
     if helper.supports_native_releases() {
         ////////////////////////////////////////////////////////////////////////////
-        // get_release_by_tag -> Found
+        // get_release -> Some
         ////////////////////////////////////////////////////////////////////////////
         log::info!("getting newly created release by tag name");
         let release =
-            forge.get_release_by_tag(&current_tag.name).await.unwrap();
+            forge.get_release(&current_tag.name).await.unwrap().unwrap();
         assert_eq!(release.tag, current_tag.name);
     }
 

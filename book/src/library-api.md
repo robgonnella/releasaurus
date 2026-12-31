@@ -117,7 +117,7 @@ use url::Url;
 #     config::{repository::GitUserConfig, versioning::VersionType},
 #     forge::request::{
 #         Commit, CreatePrRequest, CreateReleaseRequest, GetPrRequest,
-#         PrLabelsRequest, PullRequest, ReleaseByTagResponse,
+#         PrLabelsRequest, PullRequest, ReleaseResponse,
 #         ResolvedCreateCommitRequest, ResolvedCreateReleaseBranchRequest,
 #         TagResponse, UpdatePrRequest,
 #     },
@@ -145,8 +145,8 @@ impl Forge for MyForge {
     # fn set_commit_search_depth(&mut self, _: usize) { todo!() }
     # fn set_tag_search_depth(&mut self, _: usize) { todo!() }
     # fn set_git_user(&mut self, _: Option<GitUserConfig>) { todo!() }
-    # async fn get_release_by_tag(&self, _: &str)
-    #     -> Result<ReleaseByTagResponse> { todo!() }
+    # async fn get_release(&self, _: &str)
+    #     -> Result<Option<ReleaseResponse>> { todo!() }
     # async fn create_release_branch(
     #     &self,
     #     _: ResolvedCreateReleaseBranchRequest,

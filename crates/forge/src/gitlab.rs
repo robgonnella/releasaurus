@@ -14,7 +14,7 @@ use crate::{
     },
     request::{
         Commit, CreatePrRequest, CreateReleaseRequest, GetFileContentRequest,
-        GetPrRequest, PrLabelsRequest, PullRequest, ReleaseByTagResponse,
+        GetPrRequest, PrLabelsRequest, PullRequest, ReleaseResponse,
         ResolvedCreateCommitRequest, ResolvedCreateReleaseBranchRequest,
         ResolvedFileChangeAction, TagResponse, UpdatePrRequest,
     },
@@ -28,7 +28,7 @@ use gitlab::{
     AsyncGitlab,
     api::{
         AsyncQuery, Pagination,
-        common::SortOrder,
+        common::{SortOrder, path_escaped},
         ignore,
         merge_requests::MergeRequestState,
         paged,
@@ -276,35 +276,15 @@ impl Forge for Gitlab {
         }
     }
 
-    async fn get_release_by_tag(
-        &self,
-        tag: &str,
-    ) -> Result<ReleaseByTagResponse> {
-        let tag_endpoint = GitlabTagBuilder::builder()
-            .project(&self.project_id)
-            .tag_name(tag)
-            .build()?;
-
-        let result: std::result::Result<
-            GitlabTag,
-            gitlab::api::ApiError<gitlab::RestError>,
-        > = tag_endpoint.query_async(&self.gl).await;
-
-        let tag: GitlabTag = match result {
-            Ok(tag) => tag,
-            Err(gitlab::api::ApiError::GitlabWithStatus { status, msg }) => {
-                if status == StatusCode::NOT_FOUND {
-                    return Err(Error::api(format!("tag not found: {tag}")));
-                }
-
-                return Err(Error::api(msg));
-            }
-            Err(err) => return Err(Error::api(err.to_string())),
+    async fn get_release(&self, tag: &str) -> Result<Option<ReleaseResponse>> {
+        let Some(TagResponse { sha, .. }) = self.get_tag(tag).await? else {
+            return Ok(None);
         };
 
         let endpoint = ProjectReleaseByTag::builder()
             .project(&self.project_id)
-            .tag(tag.name.clone())
+            // The endpoint builder escapes the project but not the tag.
+            .tag(path_escaped(tag).to_string())
             .build()
             .map_err(|e| Error::other(format!("Builder error: {}", e)))?;
 
@@ -314,22 +294,18 @@ impl Forge for Gitlab {
         > = endpoint.query_async(&self.gl).await;
 
         match result {
-            Ok(release) => Ok(ReleaseByTagResponse {
-                tag: tag.name,
-                sha: tag.commit.id,
-                notes: release.description,
-            }),
-            Err(gitlab::api::ApiError::GitlabWithStatus { status, msg }) => {
-                if status == StatusCode::NOT_FOUND {
-                    return Err(Error::api(format!(
-                        "no release found for tag: {}",
-                        tag.name
-                    )));
-                }
-
-                Err(Error::api(msg))
+            Ok(release) => Ok(Some(ReleaseResponse {
+                tag: tag.to_string(),
+                sha,
+                notes: release.description.unwrap_or_default(),
+            })),
+            Err(gitlab::api::ApiError::GitlabWithStatus { status, .. })
+            | Err(gitlab::api::ApiError::GitlabService { status, .. })
+                if status == StatusCode::NOT_FOUND =>
+            {
+                Ok(None)
             }
-            Err(err) => Err(Error::api(err.to_string())),
+            Err(err) => Err(err.into()),
         }
     }
 
@@ -836,6 +812,7 @@ mod tests {
     use crate::config::Scheme;
 
     const TAGS_ROUTE: &str = "/api/v4/projects/foo%2Fbar/repository/tags";
+    const RELEASES_ROUTE: &str = "/api/v4/projects/foo%2Fbar/releases";
 
     /// Builds a `Gitlab` against `server` over plain HTTP without the
     /// project lookup `Gitlab::new` makes. Only the token check made
@@ -974,5 +951,140 @@ mod tests {
             .await;
 
         assert!(gitlab.get_tag("v9.9.9").await.unwrap().is_none());
+    }
+
+    async fn mount_tag(server: &MockServer, encoded_tag: &str) {
+        Mock::given(method("GET"))
+            .and(path(format!("{TAGS_ROUTE}/{encoded_tag}")))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(tag_json(encoded_tag, "commit-sha")),
+            )
+            .mount(server)
+            .await;
+    }
+
+    async fn mount_release(
+        server: &MockServer,
+        encoded_tag: &str,
+        response: ResponseTemplate,
+    ) {
+        Mock::given(method("GET"))
+            .and(path(format!("{RELEASES_ROUTE}/{encoded_tag}")))
+            .respond_with(response)
+            .mount(server)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn get_release_returns_the_release() {
+        let server = MockServer::start().await;
+        let gitlab = make_gitlab(&server).await;
+        mount_tag(&server, "v1.0.0").await;
+        let release = serde_json::json!({ "description": "the notes" });
+        mount_release(
+            &server,
+            "v1.0.0",
+            ResponseTemplate::new(200).set_body_json(release),
+        )
+        .await;
+
+        let release = gitlab.get_release("v1.0.0").await.unwrap().unwrap();
+
+        assert_eq!(release.notes, "the notes");
+        assert_eq!(release.sha, "commit-sha");
+    }
+
+    #[tokio::test]
+    async fn get_release_returns_a_release_without_notes() {
+        let server = MockServer::start().await;
+        let gitlab = make_gitlab(&server).await;
+        mount_tag(&server, "v1.0.0").await;
+        let release = serde_json::json!({ "description": null });
+        mount_release(
+            &server,
+            "v1.0.0",
+            ResponseTemplate::new(200).set_body_json(release),
+        )
+        .await;
+
+        let release = gitlab.get_release("v1.0.0").await.unwrap().unwrap();
+
+        assert_eq!(release.notes, "");
+    }
+
+    #[tokio::test]
+    async fn get_release_returns_none_when_the_release_does_not_exist() {
+        let server = MockServer::start().await;
+        let gitlab = make_gitlab(&server).await;
+        mount_tag(&server, "v1.0.0").await;
+        let not_found = serde_json::json!({ "message": "404 Not Found" });
+        mount_release(
+            &server,
+            "v1.0.0",
+            ResponseTemplate::new(404).set_body_json(not_found),
+        )
+        .await;
+
+        let release = gitlab.get_release("v1.0.0").await.unwrap();
+
+        assert!(release.is_none());
+    }
+
+    #[tokio::test]
+    async fn get_release_errors_when_the_lookup_is_refused() {
+        let server = MockServer::start().await;
+        let gitlab = make_gitlab(&server).await;
+        mount_tag(&server, "v1.0.0").await;
+        let forbidden = serde_json::json!({ "message": "403 Forbidden" });
+        mount_release(
+            &server,
+            "v1.0.0",
+            ResponseTemplate::new(403).set_body_json(forbidden),
+        )
+        .await;
+
+        let result = gitlab.get_release("v1.0.0").await;
+
+        assert!(matches!(result, Err(Error::ApiError(_))));
+    }
+
+    #[tokio::test]
+    async fn get_release_finds_tags_containing_a_slash() {
+        let server = MockServer::start().await;
+        let gitlab = make_gitlab(&server).await;
+        mount_tag(&server, "scope%2Fpkg-v1.0.0").await;
+        let release = serde_json::json!({ "description": "the notes" });
+        mount_release(
+            &server,
+            "scope%2Fpkg-v1.0.0",
+            ResponseTemplate::new(200).set_body_json(release),
+        )
+        .await;
+
+        let release = gitlab
+            .get_release("scope/pkg-v1.0.0")
+            .await
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(release.notes, "the notes");
+    }
+
+    #[tokio::test]
+    async fn get_release_returns_none_when_the_tag_does_not_exist() {
+        let server = MockServer::start().await;
+        let gitlab = make_gitlab(&server).await;
+        Mock::given(method("GET"))
+            .and(path(format!("{TAGS_ROUTE}/v1.0.0")))
+            .respond_with(ResponseTemplate::new(404).set_body_json(
+                serde_json::json!({ "message": "404 Tag Not Found" }),
+            ))
+            .mount(&server)
+            .await;
+
+        let release = gitlab.get_release("v1.0.0").await.unwrap();
+
+        assert!(release.is_none());
     }
 }

@@ -54,6 +54,11 @@ releasaurus release --package my-pkg \
   --repo "https://github.com/owner/repo"
 ```
 
+If a run stops partway, for example because one package's tag was refused,
+fix the cause and run `release` again. It skips the releases that are already
+published and finishes the rest. A draft release on Gitea or Forgejo does not
+count as published: publish or delete it first.
+
 ## `release-direct`
 
 Does everything `release-pr` and `release` do together, in a single pass

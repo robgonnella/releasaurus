@@ -42,7 +42,7 @@ async fn get_release(
     tag: String,
 ) -> Result<()> {
     log::info!("retrieving release data for tag: {tag}");
-    let data = orchestrator.get_release_by_tag(&tag).await?;
+    let data = orchestrator.get_release(&tag).await?;
     let json = serde_json::json!(&data);
     print_json(json, out_file).await
 }

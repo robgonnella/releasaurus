@@ -4,7 +4,7 @@ use crate::{
         Commit, CreateCommitRequest, CreatePrRequest,
         CreateReleaseBranchRequest, CreateReleaseRequest,
         GetFileContentRequest, GetPrRequest, PrLabelsRequest, PrMetadataBlock,
-        PullRequest, ReleaseByTagResponse, ResolvedCreateCommitRequest,
+        PullRequest, ReleaseResponse, ResolvedCreateCommitRequest,
         ResolvedCreateReleaseBranchRequest, ResolvedFileChange,
         ResolvedFileChangeAction, UpdatePrRequest,
     },
@@ -96,11 +96,11 @@ impl ForgeManager {
         result
     }
 
-    pub async fn get_release_by_tag(
+    pub async fn get_release(
         &self,
         tag: &str,
-    ) -> Result<ReleaseByTagResponse> {
-        self.forge.get_release_by_tag(tag).await
+    ) -> Result<Option<ReleaseResponse>> {
+        self.forge.get_release(tag).await
     }
 
     pub async fn get_latest_tag_for_prefix(

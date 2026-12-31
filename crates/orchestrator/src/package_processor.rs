@@ -74,8 +74,7 @@ impl PackageProcessor {
         let mut prepared = vec![];
 
         for (name, pkg) in self.config.package_configs.hash().iter() {
-            // Only triggers a patch bump: `start_next_release` commits the
-            // manifests and leaves the changelog alone.
+            // Only there to trigger a patch bump.
             let pkg_commit = ForgeCommit {
                 id: "dummy".into(),
                 short_id: "dummy".into(),
