@@ -4,7 +4,7 @@ use crate::{
         Commit, CreateCommitRequest, CreatePrRequest,
         CreateReleaseBranchRequest, CreateReleaseRequest,
         GetFileContentRequest, GetPrRequest, PrLabelsRequest, PrMetadataBlock,
-        PullRequest, ReleaseByTagResponse, ResolvedCreateCommitRequest,
+        PullRequest, ReleaseResponse, ResolvedCreateCommitRequest,
         ResolvedCreateReleaseBranchRequest, TagResponse, UpdatePrRequest,
     },
     result::Result,
@@ -56,11 +56,11 @@ pub trait Forge: Any + Send + Sync {
         &self,
         req: GetFileContentRequest,
     ) -> Result<Option<String>>;
-    /// Retrieves the release notes for a specified tag
-    async fn get_release_by_tag(
-        &self,
-        tag: &str,
-    ) -> Result<ReleaseByTagResponse>;
+    /// Gets the published release for `tag`, returning `None` if there isn't
+    /// one. A failed lookup is an error.
+    ///
+    /// A forge without releases returns one whenever the tag exists.
+    async fn get_release(&self, tag: &str) -> Result<Option<ReleaseResponse>>;
     /// Create a new branch with file changes and return the commit SHA.
     async fn create_release_branch(
         &self,

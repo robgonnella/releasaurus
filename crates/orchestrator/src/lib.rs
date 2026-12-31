@@ -28,7 +28,7 @@ use releasaurus_forge::{
     manager::ForgeManager,
     request::{
         CreateCommitRequest, CreateReleaseRequest, GetPrRequest,
-        PrLabelsRequest, PullRequest, ReleaseByTagResponse, UpdatePrRequest,
+        PrLabelsRequest, PullRequest, ReleaseResponse, UpdatePrRequest,
     },
 };
 use releasaurus_resolver::{ResolvedConfig, ResolvedPackage};
@@ -347,23 +347,26 @@ impl Orchestrator {
 
             // A targeted run must not hide the PR from later runs that
             // release the packages it skipped.
-            let mut untagged_siblings = vec![];
+            let mut unreleased_siblings = vec![];
             for sibling in siblings {
                 let (tag, _) = parse_pr_body(
                     &sibling.name,
                     merged_pr.number,
                     &merged_pr.body,
                 )?;
-                if !self.forge.tag_exists_for_sha(&tag, &merged_pr.sha).await? {
-                    untagged_siblings.push(sibling.name.as_str());
+                let released =
+                    self.forge.tag_exists_for_sha(&tag, &merged_pr.sha).await?
+                        && self.forge.get_release(&tag).await?.is_some();
+                if !released {
+                    unreleased_siblings.push(sibling.name.as_str());
                 }
             }
 
-            if !untagged_siblings.is_empty() {
+            if !unreleased_siblings.is_empty() {
                 log::info!(
                     "leaving PR #{} pending: not yet released: {}",
                     merged_pr.number,
-                    untagged_siblings.join(", ")
+                    unreleased_siblings.join(", ")
                 );
                 continue;
             }
@@ -469,8 +472,9 @@ impl Orchestrator {
                 )
                 .await?;
 
-            if let Some(tag) = current {
-                let data = self.forge.get_release_by_tag(&tag.name).await?;
+            if let Some(tag) = current
+                && let Some(data) = self.forge.get_release(&tag.name).await?
+            {
                 releases.push(CurrentRelease {
                     name: package.name.clone(),
                     tag: data.tag,
@@ -509,12 +513,10 @@ impl Orchestrator {
     }
 
     /// Fetch release data for a specific tag from the forge.
-    pub async fn get_release_by_tag(
-        &self,
-        tag: &str,
-    ) -> Result<ReleaseByTagResponse> {
-        let release = self.forge.get_release_by_tag(tag).await?;
-        Ok(release)
+    pub async fn get_release(&self, tag: &str) -> Result<ReleaseResponse> {
+        self.forge.get_release(tag).await?.ok_or_else(|| {
+            Error::other(format!("no release found for tag: {tag}"))
+        })
     }
 
     ////////////////////////////////////////////////////////////////////////////
@@ -596,7 +598,14 @@ impl Orchestrator {
                     );
                 })?;
 
-        if !self.forge.tag_exists_for_sha(&tag, &merged_pr.sha).await? {
+        if self.forge.tag_exists_for_sha(&tag, &merged_pr.sha).await? {
+            // Left by an earlier run that stopped partway. Forges refuse a
+            // second release for the same tag.
+            if self.forge.get_release(&tag).await?.is_some() {
+                log::info!("release already published: {tag}: skipping");
+                return Ok(());
+            }
+        } else {
             log::info!("tagging commit: tag: {}, sha: {}", tag, merged_pr.sha);
             self.forge.tag_commit(&tag, &merged_pr.sha).await?;
         }

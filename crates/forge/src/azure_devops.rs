@@ -19,7 +19,7 @@ use crate::{
     request::{
         Commit, CreatePrRequest, CreateReleaseRequest, GetFileContentRequest,
         GetPrRequest, PrLabelsRequest, PrMetadataBlock, PullRequest,
-        ReleaseByTagResponse, ResolvedCreateCommitRequest,
+        ReleaseResponse, ResolvedCreateCommitRequest,
         ResolvedCreateReleaseBranchRequest, ResolvedFileChange,
         ResolvedFileChangeAction, TagResponse, UpdatePrRequest,
     },
@@ -597,31 +597,14 @@ impl Forge for AzureDevops {
         Ok(Some(content))
     }
 
-    async fn get_release_by_tag(
-        &self,
-        tag: &str,
-    ) -> Result<ReleaseByTagResponse> {
-        // Azure DevOps has no native release object. Resolve the tag's
-        // commit SHA via the refs endpoint and return empty notes —
-        // callers that need notes should source them from the
-        // release-PR body.
-        let mut url = self.endpoint("refs")?;
-        url.query_pairs_mut()
-            .append_pair("filter", &format!("tags/{tag}"))
-            .append_pair("peelTags", "true");
-        let response = self.client.get(url).send().await?;
-        let refs: AzureList<AzureRef> = read_json(response).await?;
-        let want = format!("refs/tags/{tag}");
-        let r = refs
-            .value
-            .into_iter()
-            .find(|r| r.name == want)
-            .ok_or_else(|| Error::api(format!("tag not found: {tag}")))?;
-        Ok(ReleaseByTagResponse {
+    async fn get_release(&self, tag: &str) -> Result<Option<ReleaseResponse>> {
+        // Azure DevOps has no native release object, so the tag stands in for
+        // one and there are no notes.
+        Ok(self.get_tag(tag).await?.map(|found| ReleaseResponse {
             tag: tag.to_string(),
-            sha: r.peeled_object_id.unwrap_or(r.object_id),
+            sha: found.sha,
             notes: String::new(),
-        })
+        }))
     }
 
     async fn get_latest_tags_for_prefix(
@@ -1599,14 +1582,34 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_release_by_tag_resolves_annotated_tag_to_its_commit() {
+    async fn get_release_resolves_annotated_tag_to_its_commit() {
         let server = MockServer::start().await;
         let azure = make_azure(&server).await;
         mount_annotated_tag_ref(&server, "tags/v1.0.0").await;
 
-        let release = azure.get_release_by_tag("v1.0.0").await.unwrap();
+        let release = azure.get_release("v1.0.0").await.unwrap().unwrap();
 
         assert_eq!(release.sha, "commit-sha");
+    }
+
+    #[tokio::test]
+    async fn get_release_returns_none_when_the_tag_does_not_exist() {
+        let server = MockServer::start().await;
+        let azure = make_azure(&server).await;
+        Mock::given(method("GET"))
+            .and(path(api_path("refs")))
+            .and(query_param("filter", "tags/v1.0.0"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(
+                    serde_json::json!({ "count": 0, "value": [] }),
+                ),
+            )
+            .mount(&server)
+            .await;
+
+        let release = azure.get_release("v1.0.0").await.unwrap();
+
+        assert!(release.is_none());
     }
 
     #[tokio::test]

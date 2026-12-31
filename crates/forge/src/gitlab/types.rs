@@ -46,7 +46,7 @@ pub struct GitlabTag {
 /// Represents a Gitlab release
 #[derive(Debug, Deserialize)]
 pub struct GitlabRelease {
-    pub description: String,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

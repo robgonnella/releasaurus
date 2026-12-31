@@ -60,9 +60,9 @@ pub struct TagResponse {
     pub sha: String,
 }
 
-/// Response data for retrieving release by tag.
+/// Response data for retrieving a release.
 #[derive(Debug, Default, Serialize)]
-pub struct ReleaseByTagResponse {
+pub struct ReleaseResponse {
     pub tag: String,
     pub sha: String,
     pub notes: String,

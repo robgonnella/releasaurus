@@ -16,7 +16,7 @@ use crate::{
     },
     request::{
         Commit, CreatePrRequest, CreateReleaseRequest, GetFileContentRequest,
-        GetPrRequest, PrLabelsRequest, PullRequest, ReleaseByTagResponse,
+        GetPrRequest, PrLabelsRequest, PullRequest, ReleaseResponse,
         ResolvedCreateCommitRequest, ResolvedCreateReleaseBranchRequest,
         ResolvedFileChange, TagResponse, UpdatePrRequest,
     },
@@ -301,30 +301,31 @@ impl Forge for Github {
         }
     }
 
-    async fn get_release_by_tag(
-        &self,
-        tag: &str,
-    ) -> Result<ReleaseByTagResponse> {
-        let sha = self
-            .get_tag(tag)
-            .await?
-            .ok_or_else(|| Error::api(format!("tag not found: {tag}")))?
-            .sha;
+    async fn get_release(&self, tag: &str) -> Result<Option<ReleaseResponse>> {
+        let Some(TagResponse { sha, .. }) = self.get_tag(tag).await? else {
+            return Ok(None);
+        };
 
         let release = self
             .instance
             .repos(&self.url.owner, &self.url.name)
             .releases()
             .get_by_tag(tag)
-            .await?;
+            .await;
 
-        let body = release.body.unwrap_or_default();
-
-        Ok(ReleaseByTagResponse {
-            tag: tag.into(),
-            sha,
-            notes: body,
-        })
+        match release {
+            Ok(release) => Ok(Some(ReleaseResponse {
+                tag: tag.to_string(),
+                sha,
+                notes: release.body.unwrap_or_default(),
+            })),
+            Err(octocrab::Error::GitHub { source, .. })
+                if source.status_code == StatusCode::NOT_FOUND =>
+            {
+                Ok(None)
+            }
+            Err(err) => Err(err.into()),
+        }
     }
 
     // We return only tags that matches the prefix AND are ancestors of
@@ -1025,7 +1026,7 @@ mod tests {
             .await;
     }
 
-    async fn mount_tag_not_found(server: &MockServer, route: &str) {
+    async fn mount_not_found(server: &MockServer, route: &str) {
         Mock::given(method("GET"))
             .and(path(format!("{REPO_ROUTE}/{route}")))
             .respond_with(
@@ -1212,7 +1213,7 @@ mod tests {
     #[tokio::test]
     async fn get_tag_returns_none_when_the_tag_does_not_exist() {
         let server = MockServer::start().await;
-        mount_tag_not_found(&server, "git/ref/tags/v9.9.9").await;
+        mount_not_found(&server, "git/ref/tags/v9.9.9").await;
 
         let tag = make_github(&server).get_tag("v9.9.9").await.unwrap();
 
@@ -1225,7 +1226,7 @@ mod tests {
     async fn get_tag_errors_when_the_tag_object_cannot_be_read() {
         let server = MockServer::start().await;
         mount_tag_object(&server, "ref/tags/v1.0.0", "tag", "tag-sha").await;
-        mount_tag_not_found(&server, "git/tags/tag-sha").await;
+        mount_not_found(&server, "git/tags/tag-sha").await;
 
         let result = make_github(&server).get_tag("v1.0.0").await;
 
@@ -1233,15 +1234,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_release_by_tag_resolves_annotated_tag_to_its_commit() {
+    async fn get_release_resolves_annotated_tag_to_its_commit() {
         let server = MockServer::start().await;
         mount_tag_object(&server, "ref/tags/v1.0.0", "tag", "tag-sha").await;
         mount_tag_object(&server, "tags/tag-sha", "commit", "commit-sha").await;
         mount_release(&server).await;
 
         let release = make_github(&server)
-            .get_release_by_tag("v1.0.0")
+            .get_release("v1.0.0")
             .await
+            .unwrap()
             .unwrap();
 
         assert_eq!(release.tag, "v1.0.0");
@@ -1250,11 +1252,43 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_release_by_tag_errors_when_the_tag_does_not_exist() {
+    async fn get_release_returns_none_when_the_tag_does_not_exist() {
         let server = MockServer::start().await;
-        mount_tag_not_found(&server, "git/ref/tags/v1.0.0").await;
+        mount_not_found(&server, "git/ref/tags/v1.0.0").await;
 
-        let result = make_github(&server).get_release_by_tag("v1.0.0").await;
+        let release = make_github(&server).get_release("v1.0.0").await.unwrap();
+
+        assert!(release.is_none());
+    }
+
+    #[tokio::test]
+    async fn get_release_returns_none_when_the_release_does_not_exist() {
+        let server = MockServer::start().await;
+        mount_tag_object(&server, "ref/tags/v1.0.0", "commit", "commit-sha")
+            .await;
+        mount_not_found(&server, "releases/tags/v1.0.0").await;
+
+        let release = make_github(&server).get_release("v1.0.0").await.unwrap();
+
+        assert!(release.is_none());
+    }
+
+    #[tokio::test]
+    async fn get_release_errors_when_the_lookup_is_refused() {
+        let server = MockServer::start().await;
+        mount_tag_object(&server, "ref/tags/v1.0.0", "commit", "commit-sha")
+            .await;
+        Mock::given(method("GET"))
+            .and(path(format!("{REPO_ROUTE}/releases/tags/v1.0.0")))
+            .respond_with(
+                ResponseTemplate::new(403).set_body_json(
+                    serde_json::json!({ "message": "Forbidden" }),
+                ),
+            )
+            .mount(&server)
+            .await;
+
+        let result = make_github(&server).get_release("v1.0.0").await;
 
         assert!(matches!(result, Err(Error::ApiError(_))));
     }

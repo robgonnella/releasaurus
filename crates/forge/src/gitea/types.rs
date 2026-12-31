@@ -119,6 +119,7 @@ pub struct GiteaTag {
 #[derive(Debug, Deserialize)]
 pub struct GiteaRelease {
     pub body: String,
+    pub draft: bool,
 }
 
 #[derive(Debug, Serialize)]
