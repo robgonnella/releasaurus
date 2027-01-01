@@ -1,3 +1,37 @@
+# [1.5.0-rc.2](https://github.com/robgonnella/releasaurus/compare/v1.5.0-rc.1...v1.5.0-rc.2) - 2027-01-01
+
+### 🚀 Features
+
+- accepts a signing key from the CLI [_(3b4c9480)_](https://github.com/robgonnella/releasaurus/commit/3b4c9480645eaf8067684a9e8e30245974943e01) _(Rob Gonnella)_ [_(PR 452)_](https://github.com/robgonnella/releasaurus/pull/452)
+
+- signs commits and tags in hybrid mode [_(3f9a1b6e)_](https://github.com/robgonnella/releasaurus/commit/3f9a1b6ed31b7d74fe9a266a1f9ef0911a506743) _(Rob Gonnella)_ [_(PR 451)_](https://github.com/robgonnella/releasaurus/pull/451)
+
+- adds an in-process SSH signer [_(8fe9bcda)_](https://github.com/robgonnella/releasaurus/commit/8fe9bcdabfb6f304a5bd6349a996a443950bee39) _(Rob Gonnella)_ [_(PR 450)_](https://github.com/robgonnella/releasaurus/pull/450)
+
+### 🐛 Bug Fixes
+
+- uses git_user for tags in hybrid mode [_(2b78158f)_](https://github.com/robgonnella/releasaurus/commit/2b78158f2f52b36b1f3a00a35562cb45e3e460ce) _(Rob Gonnella)_ [_(PR 448)_](https://github.com/robgonnella/releasaurus/pull/448)
+
+- uses the forge's PR metadata format in hybrid mode [_(3d3808a5)_](https://github.com/robgonnella/releasaurus/commit/3d3808a550ff37419ebc6440f06e3ee06353c958) _(Rob Gonnella)_ [_(PR 447)_](https://github.com/robgonnella/releasaurus/pull/447)
+
+- lets release finish a partly published release PR [_(c752e054)_](https://github.com/robgonnella/releasaurus/commit/c752e054b0b9a143103e0976f7d5c3eb23c6aa8c) _(Rob Gonnella)_ [_(PR 446)_](https://github.com/robgonnella/releasaurus/pull/446)
+
+- logs how to remove a commit that could not be pushed [_(d2686c7a)_](https://github.com/robgonnella/releasaurus/commit/d2686c7ae4aa6e79430ab9ddf045ecef5b2717d2) _(Rob Gonnella)_ [_(PR 445)_](https://github.com/robgonnella/releasaurus/pull/445)
+
+- keeps the changelog out of start-next commits [_(d10c9c3c)_](https://github.com/robgonnella/releasaurus/commit/d10c9c3c619708d144cc4e33dc15624c070a9679) _(Rob Gonnella)_ [_(PR 444)_](https://github.com/robgonnella/releasaurus/pull/444)
+
+- requires the base branch for release-pr in hybrid mode [_(dfc9ea75)_](https://github.com/robgonnella/releasaurus/commit/dfc9ea759b50410c9e5b95e3d76716686fe68cae) _(Rob Gonnella)_ [_(PR 443)_](https://github.com/robgonnella/releasaurus/pull/443)
+
+- refuses to commit from the wrong checkout in hybrid mode [_(16dd9fec)_](https://github.com/robgonnella/releasaurus/commit/16dd9fec6d22f6b9904e3373840368804231abd4) _(Rob Gonnella)_ [_(PR 442)_](https://github.com/robgonnella/releasaurus/pull/442)
+
+- fails when a hybrid mode push is rejected [_(fe0b3d68)_](https://github.com/robgonnella/releasaurus/commit/fe0b3d684204c093e5932aaa6cf0f4c7fb823308) _(Rob Gonnella)_ [_(PR 441)_](https://github.com/robgonnella/releasaurus/pull/441)
+
+### 📚 Documentation
+
+- explains how git_user affects commit signing [_(f2507511)_](https://github.com/robgonnella/releasaurus/commit/f2507511aaeb9278c28fe1aae8cc40f200d8d1b9) _(Rob Gonnella)_ [_(PR 449)_](https://github.com/robgonnella/releasaurus/pull/449)
+
+- explains the two docker images and fixes CI examples [_(41016288)_](https://github.com/robgonnella/releasaurus/commit/41016288a400fb7c2da124bcd1f8430eab9cc845) _(Rob Gonnella)_ [_(PR 438)_](https://github.com/robgonnella/releasaurus/pull/438)
+
 # [1.5.0-rc.1](https://github.com/robgonnella/releasaurus/compare/v1.4.2...v1.5.0-rc.1) - 2026-12-29
 
 ### 🚀 Features

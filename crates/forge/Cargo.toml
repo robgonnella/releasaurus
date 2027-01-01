@@ -1,6 +1,6 @@
 [package]
 name = "releasaurus-forge"
-version = "1.5.0-rc.1"
+version = "1.5.0-rc.2"
 edition.workspace = true
 rust-version = "1.94.1"
 description = "GitHub, GitLab, Gitea, Forgejo, and Azure DevOps clients behind the Releasaurus forge trait"
@@ -29,8 +29,8 @@ log.workspace = true
 mockall = { workspace = true, optional = true }
 octocrab.workspace = true
 regex.workspace = true
-releasaurus-config = { path = "../config", version = "1.5.0-rc.1" }
-releasaurus-types = { path = "../types", version = "1.5.0-rc.1" }
+releasaurus-config = { path = "../config", version = "1.5.0-rc.2" }
+releasaurus-types = { path = "../types", version = "1.5.0-rc.2" }
 reqwest.workspace = true
 rustls.workspace = true
 secrecy.workspace = true
