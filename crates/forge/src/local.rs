@@ -12,12 +12,13 @@ use crate::{
         UpdatePrRequest,
     },
     result::{Error, Result},
+    signing::Signer,
     traits::Forge,
 };
 use async_trait::async_trait;
 use git2::{
-    BranchType, Commit as Git2Commit, Oid, PushOptions, RemoteCallbacks, Sort,
-    StatusOptions, TreeWalkMode,
+    BranchType, Commit as Git2Commit, ObjectType, Oid, PushOptions,
+    RemoteCallbacks, Sort, StatusOptions, TreeWalkMode,
 };
 use releasaurus_config::{
     repository::{
@@ -138,6 +139,7 @@ pub struct LocalRepo {
     commit_search_depth: usize,
     tag_search_depth: usize,
     git_user: Option<GitUserConfig>,
+    signer: Option<Box<dyn Signer>>,
 }
 
 impl LocalRepo {
@@ -210,7 +212,13 @@ impl LocalRepo {
             commit_search_depth: DEFAULT_COMMIT_SEARCH_DEPTH,
             tag_search_depth: DEFAULT_TAG_SEARCH_DEPTH,
             git_user: None,
+            signer: None,
         })
+    }
+
+    /// Sign every new commit and tag with `signer`.
+    pub fn set_signer(&mut self, signer: Box<dyn Signer>) {
+        self.signer = Some(signer);
     }
 
     /// Fails unless `branch` is the checked out branch.
@@ -318,34 +326,69 @@ impl LocalRepo {
         }
 
         log::debug!("committing changes with msg: {msg}");
+        let oid = self.commit_staged(msg).await?;
+
+        Ok(Commit {
+            sha: oid.to_string(),
+        })
+    }
+
+    /// Commit the staged changes on top of HEAD, signed if there is a signer.
+    async fn commit_staged(&self, msg: &str) -> Result<Oid> {
         let repo = self.repo.lock().await;
 
-        let mut options = StatusOptions::new();
-        let statuses = repo.statuses(Some(&mut options))?;
+        // git2 objects can't be held while awaiting the signature
+        let (signer, content, branch, parent) = {
+            let mut options = StatusOptions::new();
+            if repo.statuses(Some(&mut options))?.is_empty() {
+                return Err(Error::git_other("nothing to commit"));
+            }
 
-        // If the list of statuses is empty, there are no changes to be committed
-        if !statuses.is_empty() {
             let committer = self.signature(&repo)?;
             log::debug!("using committer: {committer}");
             let mut index = repo.index()?;
-            let oid = index.write_tree()?;
-            let tree = repo.find_tree(oid)?;
-            let parent_commit = repo.head()?.peel_to_commit()?;
-            let oid = repo.commit(
-                Some("HEAD"),
+            let tree = repo.find_tree(index.write_tree()?)?;
+            let head = repo.head()?;
+            let parent = head.peel_to_commit()?;
+
+            let Some(signer) = self.signer.as_ref() else {
+                return Ok(repo.commit(
+                    Some("HEAD"),
+                    &committer,
+                    &committer,
+                    msg,
+                    &tree,
+                    &[&parent],
+                )?);
+            };
+
+            let content = repo.commit_create_buffer(
                 &committer,
                 &committer,
                 msg,
                 &tree,
-                &[&parent_commit],
+                &[&parent],
             )?;
 
-            Ok(Commit {
-                sha: oid.to_string(),
-            })
-        } else {
-            Err(Error::git_other("nothing to commit"))
-        }
+            (
+                signer,
+                content.as_str()?.to_string(),
+                head.name()?.to_string(),
+                parent.id(),
+            )
+        };
+
+        let signature = signer.sign(content.as_bytes()).await?;
+        // A trailing newline would become a blank line in the commit header
+        let oid = repo.commit_signed(&content, signature.trim_end(), None)?;
+
+        let summary = msg.lines().next().unwrap_or_default();
+        let log_message = format!("commit: {summary}");
+        // The new commit isn't on the branch yet. Move the branch to it,
+        // unless the branch no longer points at `parent`.
+        repo.reference_matching(&branch, oid, true, parent, &log_message)?;
+
+        Ok(oid)
     }
 
     /// Who commits and tags are attributed to: the configured git user, or
@@ -382,14 +425,40 @@ impl LocalRepo {
         Ok(())
     }
 
-    /// Create annotated git tag pointing to specified commit.
+    /// Create annotated git tag pointing to specified commit, signed if there
+    /// is a signer.
     async fn local_tag_commit(&self, tag: &str, sha: &str) -> Result<()> {
         let repo = self.repo.lock().await;
-        let oid = Oid::from_str(sha)?;
-        let commit = repo.find_commit(oid)?;
-        let tagger = self.signature(&repo)?;
 
-        repo.tag(tag, commit.as_object(), &tagger, tag, false)?;
+        // git2 objects can't be held while awaiting the signature
+        let (signer, mut content) = {
+            let commit = repo.find_commit(Oid::from_str(sha)?)?;
+            let tagger = self.signature(&repo)?;
+
+            let Some(signer) = self.signer.as_ref() else {
+                repo.tag(tag, commit.as_object(), &tagger, tag, false)?;
+                return Ok(());
+            };
+
+            // The signature goes after the message and must start a new line
+            let unsigned = repo.tag_annotation_create(
+                tag,
+                commit.as_object(),
+                &tagger,
+                &format!("{tag}\n"),
+            )?;
+
+            (signer, repo.odb()?.read(unsigned)?.data().to_vec())
+        };
+
+        let signature = signer.sign(&content).await?;
+        // A signed tag is the unsigned tag with the signature appended:
+        // https://git-scm.com/docs/gitformat-signature
+        content.extend_from_slice(signature.as_bytes());
+        let oid = repo.odb()?.write(ObjectType::Tag, &content)?;
+        // Points the name at the signed tag. Unlike `reference`, this also
+        // refuses names that Git doesn't allow for tags.
+        repo.tag_lightweight(tag, &repo.find_object(oid, None)?, false)?;
 
         Ok(())
     }
@@ -641,9 +710,9 @@ impl Forge for LocalRepo {
                     // So get all the files in the tree.
                     if let Ok(tree) = commit.tree() {
                         tree.walk(TreeWalkMode::PreOrder, |dir, entry| {
-                          let kind = entry.kind().unwrap_or(git2::ObjectType::Any);
+                          let kind = entry.kind().unwrap_or(ObjectType::Any);
 
-                          if kind != git2::ObjectType::Blob {
+                          if kind != ObjectType::Blob {
                               return 0;
                           }
 
@@ -891,10 +960,15 @@ impl Forge for LocalRepo {
 
 #[cfg(test)]
 mod tests {
+    use getrandom::{SysRng, rand_core::UnwrapErr};
+    use ssh_key::{Algorithm, LineEnding, PrivateKey};
     use tempfile::TempDir;
 
     use crate::{
-        config::Scheme, request::ResolvedFileChangeAction, traits::MockForge,
+        config::Scheme,
+        request::ResolvedFileChangeAction,
+        signing::{MockSigner, SshSigner},
+        traits::MockForge,
     };
 
     use super::*;
@@ -997,6 +1071,15 @@ mod tests {
             &format!("+refs/heads/{branch}"),
         )
         .unwrap();
+    }
+
+    fn signing_key() -> PrivateKey {
+        PrivateKey::random(&mut UnwrapErr(SysRng), Algorithm::Ed25519).unwrap()
+    }
+
+    fn ssh_signer(key: &PrivateKey) -> Box<SshSigner> {
+        let key = key.to_openssh(LineEnding::LF).unwrap();
+        Box::new(SshSigner::new(&key.as_str().into(), None).unwrap())
     }
 
     fn changelog_change() -> ResolvedFileChange {
@@ -1740,6 +1823,117 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn create_commit_signs_the_commit() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let parent = add_commit(&repo, "initial commit");
+        let base_branch = current_branch_name(&repo);
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+        force_push_branch(&repo, &remote, &base_branch);
+        let key = signing_key();
+
+        let mut forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        forge.set_signer(ssh_signer(&key));
+        forge.set_git_user(Some(GitUserConfig {
+            name: "Release Bot".into(),
+            email: "bot@example.com".into(),
+        }));
+        let commit = forge
+            .create_commit(ResolvedCreateCommitRequest {
+                target_branch: base_branch.clone(),
+                message: "chore: release".into(),
+                file_changes: vec![changelog_change()],
+            })
+            .await
+            .unwrap();
+
+        let oid = branch_oid(&bare, &base_branch);
+        assert_eq!(oid.to_string(), commit.sha);
+        let (signature, content) = bare.extract_signature(&oid, None).unwrap();
+        let signature = signature.as_str().unwrap();
+        assert!(!signature.ends_with('\n'));
+        key.public_key()
+            .verify("git", &content, &signature.parse().unwrap())
+            .unwrap();
+
+        let pushed = bare.find_commit(oid).unwrap();
+        assert_eq!(pushed.message().unwrap(), "chore: release");
+        assert_eq!(pushed.parent_ids().collect::<Vec<_>>(), [parent]);
+        assert_eq!(pushed.author().email().unwrap(), "bot@example.com");
+        assert_eq!(pushed.committer().email().unwrap(), "bot@example.com");
+        assert!(pushed.tree().unwrap().get_name("CHANGELOG.md").is_some());
+        assert_eq!(current_branch_name(&repo), base_branch);
+        assert_eq!(branch_oid(&repo, &base_branch), oid);
+    }
+
+    #[tokio::test]
+    async fn create_commit_leaves_the_branch_alone_when_signing_fails() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let head = add_commit(&repo, "initial commit");
+        let base_branch = current_branch_name(&repo);
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+        force_push_branch(&repo, &remote, &base_branch);
+        let mut signer = MockSigner::new();
+        signer
+            .expect_sign()
+            .returning(|_| Err(Error::other("no signature")));
+
+        let mut forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        forge.set_signer(Box::new(signer));
+        let err = forge
+            .create_commit(ResolvedCreateCommitRequest {
+                target_branch: base_branch.clone(),
+                message: "chore: release".into(),
+                file_changes: vec![changelog_change()],
+            })
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, Error::Other(_)), "got: {err:?}");
+        assert_eq!(branch_oid(&repo, &base_branch), head);
+        assert_eq!(branch_oid(&bare, &base_branch), head);
+    }
+
+    #[tokio::test]
+    async fn create_commit_keeps_commits_made_while_signing() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        add_commit(&repo, "initial commit");
+        let base_branch = current_branch_name(&repo);
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, _bare) = init_bare_remote(&repo, &remote);
+        force_push_branch(&repo, &remote, &base_branch);
+        let repo_path = dir.path().to_path_buf();
+        let mut signer = MockSigner::new();
+        signer.expect_sign().returning(move |_| {
+            let repo = git2::Repository::open(&repo_path).unwrap();
+            add_commit(&repo, "made while signing");
+            Ok("signature".into())
+        });
+
+        let mut forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        forge.set_signer(Box::new(signer));
+        let err = forge
+            .create_commit(ResolvedCreateCommitRequest {
+                target_branch: base_branch,
+                message: "chore: release".into(),
+                file_changes: vec![changelog_change()],
+            })
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, Error::GitError(_)), "got: {err:?}");
+        let head = repo.head().unwrap().peel_to_commit().unwrap();
+        assert_eq!(head.message().unwrap(), "made while signing");
+    }
+
+    #[tokio::test]
     async fn create_commit_keeps_the_commit_when_the_push_is_refused() {
         let dir = TempDir::new().unwrap();
         let repo = git2::Repository::init(dir.path()).unwrap();
@@ -1903,6 +2097,111 @@ mod tests {
         assert_eq!(tag.sha, oid.to_string());
         let pushed = bare.find_reference("refs/tags/v1.0.0").unwrap();
         assert_eq!(pushed.peel_to_commit().unwrap().id(), oid);
+    }
+
+    #[tokio::test]
+    async fn tag_commit_signs_the_tag() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let oid = add_commit(&repo, "initial commit");
+        add_commit(&repo, "second commit");
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+        let key = signing_key();
+
+        let mut forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        forge.set_signer(ssh_signer(&key));
+        forge.set_git_user(Some(GitUserConfig {
+            name: "Release Bot".into(),
+            email: "bot@example.com".into(),
+        }));
+        forge.tag_commit("v1.0.0", &oid.to_string()).await.unwrap();
+
+        let pushed = bare.find_reference("refs/tags/v1.0.0").unwrap();
+        let tag = pushed.peel_to_tag().unwrap();
+        assert_eq!(tag.name().unwrap(), "v1.0.0");
+        assert_eq!(tag.target_id(), oid);
+        let tagger = tag.tagger().unwrap();
+        assert_eq!(tagger.email().unwrap(), "bot@example.com");
+
+        let odb = bare.odb().unwrap();
+        let object = odb.read(tag.id()).unwrap();
+        let object = str::from_utf8(object.data()).unwrap();
+        let signature_start = object.find("-----BEGIN").unwrap();
+        let (content, signature) = object.split_at(signature_start);
+        assert!(content.ends_with("\n\nv1.0.0\n"), "got: {content}");
+        key.public_key()
+            .verify("git", content.as_bytes(), &signature.parse().unwrap())
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn tag_commit_creates_no_tag_when_signing_fails() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let oid = add_commit(&repo, "initial commit");
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+        let mut signer = MockSigner::new();
+        signer
+            .expect_sign()
+            .returning(|_| Err(Error::other("no signature")));
+
+        let mut forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        forge.set_signer(Box::new(signer));
+        let err = forge
+            .tag_commit("v1.0.0", &oid.to_string())
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, Error::Other(_)), "got: {err:?}");
+        assert!(repo.find_reference("refs/tags/v1.0.0").is_err());
+        assert!(bare.find_reference("refs/tags/v1.0.0").is_err());
+    }
+
+    #[tokio::test]
+    async fn tag_commit_refuses_an_invalid_name_when_signing() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let oid = add_commit(&repo, "initial commit");
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, bare) = init_bare_remote(&repo, &remote);
+
+        let mut forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        forge.set_signer(ssh_signer(&signing_key()));
+        let err = forge
+            .tag_commit("-v1.0.0", &oid.to_string())
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, Error::GitError(_)), "got: {err:?}");
+        assert!(repo.find_reference("refs/tags/-v1.0.0").is_err());
+        assert!(bare.find_reference("refs/tags/-v1.0.0").is_err());
+    }
+
+    #[tokio::test]
+    async fn tag_commit_keeps_an_existing_tag_when_signing() {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        configure_git_user(&repo);
+        let tagged = add_commit(&repo, "initial commit");
+        tag_oid(&repo, "v1.0.0", tagged);
+        let head = add_commit(&repo, "second commit");
+        let remote = test_remote(MockForge::new());
+        let (_bare_dir, _bare) = init_bare_remote(&repo, &remote);
+
+        let mut forge = LocalRepo::new(dir.path(), Some(remote)).await.unwrap();
+        forge.set_signer(ssh_signer(&signing_key()));
+        forge
+            .tag_commit("v1.0.0", &head.to_string())
+            .await
+            .unwrap_err();
+
+        let tag = forge.get_tag("v1.0.0").await.unwrap().unwrap();
+        assert_eq!(tag.sha, tagged.to_string());
     }
 
     #[tokio::test]
