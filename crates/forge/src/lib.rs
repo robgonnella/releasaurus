@@ -5,6 +5,8 @@
 //! [`azure_devops`], [`local`].
 //! [`manager::ForgeManager`] wraps any `Forge` with caching,
 //! logging, and dry-run support.
+//! [`signing`] holds the [`signing::Signer`] trait and its
+//! implementations.
 //! [`config_loader`] reads `releasaurus.toml` from a repository
 //! before the manager is built.
 
@@ -19,6 +21,7 @@ pub mod local;
 pub mod manager;
 pub mod request;
 mod result;
+pub mod signing;
 pub mod traits;
 
 pub use result::{Error, Result};
