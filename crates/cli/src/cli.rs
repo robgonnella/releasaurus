@@ -19,6 +19,7 @@ use releasaurus_core::{
         github::Github,
         gitlab::Gitlab,
         local::{LocalRepo, Remote},
+        signing::Signer,
         traits::Forge,
     },
     resolver::validate_sha,
@@ -34,6 +35,7 @@ use std::{
 use url::Url;
 
 pub mod get;
+mod signing;
 
 /// Global CLI arguments for forge configuration and debugging.
 #[derive(Parser, Debug)]
@@ -84,10 +86,27 @@ pub struct ForgeArgs {
     /// AZURE_DEVOPS_TOKEN
     #[arg(short, long, global = true)]
     pub token: Option<SecretString>,
+
+    /// Path to an OpenSSH private key that signs commits and tags. Needs
+    /// --local-path. Falls back to env var: RELEASAURUS_SIGNING_KEY_FILE.
+    /// To pass the key itself, set RELEASAURUS_SIGNING_KEY instead. If the
+    /// key has a passphrase, set RELEASAURUS_SIGNING_KEY_PASSPHRASE
+    #[arg(
+        long,
+        global = true,
+        env = "RELEASAURUS_SIGNING_KEY_FILE",
+        hide_env_values = true
+    )]
+    pub signing_key_file: Option<PathBuf>,
 }
 
 impl ForgeArgs {
-    pub async fn forge(&self) -> Result<Box<dyn Forge>> {
+    /// Connects to the forge. In hybrid mode, `signer` signs the commits and
+    /// tags it creates.
+    pub async fn forge(
+        &self,
+        signer: Option<Box<dyn Signer>>,
+    ) -> Result<Box<dyn Forge>> {
         let inferred_forge = self
             .forge
             .or_else(|| self.repo.as_deref().and_then(infer_forge_from_url));
@@ -105,6 +124,7 @@ impl ForgeArgs {
                             local_path,
                             &repo,
                             vec![TokenVar::ReleasaurusGithub, TokenVar::Github],
+                            signer,
                         )
                         .await?
                     } else {
@@ -121,6 +141,7 @@ impl ForgeArgs {
                             local_path,
                             &repo,
                             vec![TokenVar::ReleasaurusGitlab, TokenVar::Gitlab],
+                            signer,
                         )
                         .await?
                     } else {
@@ -138,6 +159,7 @@ impl ForgeArgs {
                             local_path,
                             &repo,
                             vec![TokenVar::ReleasaurusGitea, TokenVar::Gitea],
+                            signer,
                         )
                         .await?
                     } else {
@@ -157,6 +179,7 @@ impl ForgeArgs {
                                 TokenVar::ReleasaurusForgejo,
                                 TokenVar::Forgejo,
                             ],
+                            signer,
                         )
                         .await?
                     } else {
@@ -177,6 +200,7 @@ impl ForgeArgs {
                                 TokenVar::ReleasaurusAzureDevops,
                                 TokenVar::AzureDevops,
                             ],
+                            signer,
                         )
                         .await?
                     } else {
@@ -208,21 +232,26 @@ impl ForgeArgs {
         local_path: &Path,
         repo: &RepoUrl,
         token_vars: Vec<TokenVar>,
+        signer: Option<Box<dyn Signer>>,
     ) -> Result<Box<dyn Forge>> {
         let token =
             resolve_token(self.token.clone(), repo.token.as_ref(), token_vars)?;
 
-        Ok(Box::new(
-            LocalRepo::new(
-                local_path,
-                Some(Remote {
-                    forge,
-                    token,
-                    url: repo.clone(),
-                }),
-            )
-            .await?,
-        ))
+        let mut local_repo = LocalRepo::new(
+            local_path,
+            Some(Remote {
+                forge,
+                token,
+                url: repo.clone(),
+            }),
+        )
+        .await?;
+
+        if let Some(signer) = signer {
+            local_repo.set_signer(signer);
+        }
+
+        Ok(Box::new(local_repo))
     }
 }
 
@@ -769,10 +798,22 @@ impl Cli {
 
 #[cfg(test)]
 mod tests {
-    use releasaurus_core::resolver;
-    use secrecy::ExposeSecret;
-
     use super::*;
+    use getrandom::{SysRng, rand_core::UnwrapErr};
+    use releasaurus_core::{
+        config::repository::GitUserConfig,
+        forge::{
+            request::{
+                ResolvedCreateCommitRequest, ResolvedFileChange,
+                ResolvedFileChangeAction,
+            },
+            signing::SshSigner,
+        },
+        resolver,
+    };
+    use secrecy::ExposeSecret;
+    use ssh_key::{Algorithm, LineEnding, PrivateKey};
+    use tempfile::TempDir;
 
     #[tokio::test]
     async fn forge_args_errors_if_missing_forge_type_and_url_unrecognized() {
@@ -786,9 +827,10 @@ mod tests {
             repo: Some(repo.to_string()),
             token: Some(token),
             local_path: None,
+            signing_key_file: None,
         };
 
-        let result = forge_args.forge().await;
+        let result = forge_args.forge(None).await;
 
         match result {
             Ok(_) => {
@@ -798,6 +840,84 @@ mod tests {
                 assert!(matches!(err, Error::InvalidArgs(_)))
             }
         }
+    }
+
+    #[tokio::test]
+    async fn hybrid_forge_signs_commits() {
+        let dir = TempDir::new().unwrap();
+        let git_repo = git2::Repository::init(dir.path()).unwrap();
+        let sig = git2::Signature::now("Test", "test@example.com").unwrap();
+        let tree = git_repo.index().unwrap().write_tree().unwrap();
+        let tree = git_repo.find_tree(tree).unwrap();
+        git_repo
+            .commit(Some("HEAD"), &sig, &sig, "initial commit", &tree, &[])
+            .unwrap();
+        let branch = git_repo.head().unwrap().shorthand().unwrap().to_string();
+
+        // Pushes go to a path that doesn't exist. They fail, but the commit
+        // is kept.
+        let repo = git_url_to_repo_url("https://host/owner/repo").unwrap();
+        let missing = dir.path().join("missing");
+        git_repo
+            .config()
+            .unwrap()
+            .set_str(
+                &format!("url.{}.insteadOf", missing.display()),
+                &repo.to_string(),
+            )
+            .unwrap();
+
+        let key =
+            PrivateKey::random(&mut UnwrapErr(SysRng), Algorithm::Ed25519)
+                .unwrap();
+        let pem = key.to_openssh(LineEnding::LF).unwrap();
+        let signer = SshSigner::new(&pem.as_str().into(), None).unwrap();
+        let forge_args = ForgeArgs {
+            forge: None,
+            repo: None,
+            token: Some(SecretString::from("token")),
+            local_path: None,
+            signing_key_file: None,
+        };
+        let api = LocalRepo::new(dir.path(), None).await.unwrap();
+
+        let mut forge = forge_args
+            .resolve_hybrid_forge(
+                Arc::new(api),
+                dir.path(),
+                &repo,
+                vec![],
+                Some(Box::new(signer)),
+            )
+            .await
+            .unwrap();
+        forge.set_git_user(Some(GitUserConfig {
+            name: "Test".into(),
+            email: "test@example.com".into(),
+        }));
+        forge
+            .create_commit(ResolvedCreateCommitRequest {
+                target_branch: branch,
+                message: "chore: release".into(),
+                file_changes: vec![ResolvedFileChange {
+                    repo_path: "CHANGELOG.md".into(),
+                    full_content: "content".into(),
+                    action: ResolvedFileChangeAction::Update,
+                }],
+            })
+            .await
+            .unwrap_err();
+
+        let head = git_repo.head().unwrap().target().unwrap();
+        let (signature, content) =
+            git_repo.extract_signature(&head, None).unwrap();
+        key.public_key()
+            .verify(
+                "git",
+                &content,
+                &signature.as_str().unwrap().parse().unwrap(),
+            )
+            .unwrap();
     }
 
     /// The accepted `--set-package` paths exist only as serde `rename`
@@ -1173,9 +1293,10 @@ mod tests {
             repo: None,
             token: Some(token),
             local_path: None,
+            signing_key_file: None,
         };
 
-        let result = forge_args.forge().await;
+        let result = forge_args.forge(None).await;
 
         match result {
             Ok(_) => {
@@ -1233,9 +1354,10 @@ mod tests {
             repo: Some(path.to_string_lossy().to_string()),
             token: None,
             local_path: None,
+            signing_key_file: None,
         };
 
-        forge_args.forge().await.unwrap();
+        forge_args.forge(None).await.unwrap();
     }
 
     #[test]

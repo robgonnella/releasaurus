@@ -38,4 +38,8 @@ tokio.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+getrandom.workspace = true
+git2.workspace = true
+ssh-key.workspace = true
+temp-env.workspace = true
 tempfile = "3.27.0"
