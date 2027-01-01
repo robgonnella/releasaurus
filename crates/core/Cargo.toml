@@ -1,6 +1,6 @@
 [package]
 name = "releasaurus-core"
-version = "1.5.0-rc.1"
+version = "1.5.0-rc.2"
 edition.workspace = true
 rust-version = "1.94.1"
 description = "Library API for the Releasaurus release automation pipeline"
@@ -12,13 +12,13 @@ keywords.workspace = true
 categories = ["development-tools"]
 
 [dependencies]
-releasaurus-analyzer = { path = "../analyzer", version = "1.5.0-rc.1" }
-releasaurus-config = { path = "../config", version = "1.5.0-rc.1" }
-releasaurus-forge = { path = "../forge", version = "1.5.0-rc.1" }
-releasaurus-orchestrator = { path = "../orchestrator", version = "1.5.0-rc.1" }
-releasaurus-resolver = { path = "../resolver", version = "1.5.0-rc.1" }
-releasaurus-types = { path = "../types", version = "1.5.0-rc.1" }
-releasaurus-updater = { path = "../updater", version = "1.5.0-rc.1" }
+releasaurus-analyzer = { path = "../analyzer", version = "1.5.0-rc.2" }
+releasaurus-config = { path = "../config", version = "1.5.0-rc.2" }
+releasaurus-forge = { path = "../forge", version = "1.5.0-rc.2" }
+releasaurus-orchestrator = { path = "../orchestrator", version = "1.5.0-rc.2" }
+releasaurus-resolver = { path = "../resolver", version = "1.5.0-rc.2" }
+releasaurus-types = { path = "../types", version = "1.5.0-rc.2" }
+releasaurus-updater = { path = "../updater", version = "1.5.0-rc.2" }
 
 [dev-dependencies]
 async-trait.workspace = true

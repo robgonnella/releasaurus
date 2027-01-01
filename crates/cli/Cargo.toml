@@ -1,6 +1,6 @@
 [package]
 name = "releasaurus"
-version = "1.5.0-rc.1"
+version = "1.5.0-rc.2"
 edition.workspace = true
 description.workspace = true
 readme = "README.md"
@@ -28,7 +28,7 @@ clap = { version = "4.6.10", features = ["derive", "env"] }
 color-eyre.workspace = true
 log.workspace = true
 percent-encoding = "2.3.2"
-releasaurus-core = { path = "../core", version = "1.5.0-rc.1" }
+releasaurus-core = { path = "../core", version = "1.5.0-rc.2" }
 secrecy.workspace = true
 serde.workspace = true
 serde_json.workspace = true

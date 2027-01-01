@@ -1,6 +1,6 @@
 [package]
 name = "releasaurus-updater"
-version = "1.5.0-rc.1"
+version = "1.5.0-rc.2"
 edition.workspace = true
 rust-version = "1.94.1"
 description = "Version updates for language manifests and lock files, used by Releasaurus"
@@ -17,8 +17,8 @@ log.workspace = true
 md5.workspace = true
 quick-xml.workspace = true
 regex.workspace = true
-releasaurus-config = { path = "../config", version = "1.5.0-rc.1" }
-releasaurus-types = { path = "../types", version = "1.5.0-rc.1" }
+releasaurus-config = { path = "../config", version = "1.5.0-rc.2" }
+releasaurus-types = { path = "../types", version = "1.5.0-rc.2" }
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
