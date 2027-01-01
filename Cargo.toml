@@ -18,6 +18,7 @@ chrono = "0.4.46"
 color-eyre = "0.6.5"
 derive_builder = "0.20.2"
 futures-util = "0.3.34"
+getrandom = { version = "0.4.3", features = ["sys_rng"] }
 git-conventional = "1.1.0"
 gitlab = "0.1907.0"
 graphql_client = "0.14.0"
@@ -56,3 +57,8 @@ wiremock = "0.6"
 version = "0.22.0"
 default-features = false
 features = ["https", "vendored-libgit2", "vendored-openssl"]
+
+[workspace.dependencies.ssh-key]
+version = "0.7.1"
+default-features = false
+features = ["ed25519", "encryption", "p256", "p384", "p521", "rsa", "std"]
