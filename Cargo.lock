@@ -2813,6 +2813,8 @@ version = "1.5.0-rc.1"
 dependencies = [
  "clap",
  "color-eyre",
+ "getrandom 0.4.3",
+ "git2",
  "log",
  "percent-encoding",
  "releasaurus-core",
@@ -2820,6 +2822,8 @@ dependencies = [
  "serde",
  "serde_json",
  "simplelog",
+ "ssh-key",
+ "temp-env",
  "tempfile",
  "thiserror 2.0.27",
  "tokio",

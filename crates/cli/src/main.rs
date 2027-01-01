@@ -105,7 +105,7 @@ async fn create_orchestrator(
     cli: &Cli,
     dry_run: bool,
 ) -> Result<(Orchestrator, String)> {
-    let mut forge = cli.forge_args.forge().await?;
+    let mut forge = cli.forge_args.forge(cli.signer()?).await?;
 
     let global_overrides = cli.get_global_overrides();
     let package_overrides = cli.get_package_overrides()?;
